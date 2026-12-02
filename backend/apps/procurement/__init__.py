@@ -1,0 +1,1 @@
+"""Procurement & Suppliers domain module."""

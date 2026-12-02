@@ -1,0 +1,1 @@
+"""Manufacturing & BOM domain module."""

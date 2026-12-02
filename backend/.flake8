@@ -1,0 +1,10 @@
+[flake8]
+max-line-length = 100
+exclude =
+    .git,
+    .venv,
+    __pycache__,
+    */migrations/*
+extend-ignore = E203, W503
+per-file-ignores =
+    config/settings/*.py: F401, F403, F405
