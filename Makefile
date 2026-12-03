@@ -25,6 +25,11 @@ test:
 	cd backend && pytest
 	cd frontend && npm test
 
+test-local-sqlite:
+	@echo "[QUICK LOCAL SQLITE FALLBACK - NOT FOR CI]"
+	cd backend && USE_SQLITE_LOCAL=1 pytest -m "not postgres"
+	cd frontend && npm test
+
 lint:
 	cd backend && flake8 . && bandit -r apps config -c pyproject.toml
 	cd frontend && npm run lint && npm run typecheck

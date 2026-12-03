@@ -3,6 +3,9 @@ DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py", "*_test.py"]
 addopts = "--strict-markers --tb=short"
 testpaths = ["apps", "config"]
+markers = [
+    "postgres: tests that require PostgreSQL (e.g., select_for_update() row locking and DB triggers)",
+]
 
 [tool.bandit]
 exclude_dirs = [".venv", "tests"]

@@ -3,6 +3,8 @@ import json
 import logging
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import connection, transaction
 from django.test import override_settings
 import pytest
 
@@ -97,3 +99,16 @@ def test_all_nine_domain_apps_registered():
 
     installed_names = {cfg.name for cfg in apps.get_app_configs()}
     assert expected.issubset(installed_names)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db
+def test_postgresql_select_for_update_supported():
+    """Prove the test suite is running on PostgreSQL 16 with real row locking."""
+    assert connection.vendor == "postgresql"
+    assert connection.features.has_select_for_update is True
+    user_model = get_user_model()
+    qs = user_model.objects.select_for_update()
+    assert "FOR UPDATE" in str(qs.query)
+    with transaction.atomic():
+        list(qs[:1])

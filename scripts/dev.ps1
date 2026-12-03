@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("setup", "run", "down", "logs", "migrate", "seed", "test", "lint", "schema")]
+    [ValidateSet("setup", "run", "down", "logs", "migrate", "seed", "test", "test-local-sqlite", "lint", "schema")]
     [string]$Task
 )
 
@@ -66,6 +66,19 @@ try {
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Pop-Location
         }
+        "test-local-sqlite" {
+            Write-Warning "Running quick local tests on SQLite (:memory:). PostgreSQL tests are excluded; CI runs the full suite on PostgreSQL 16."
+            $py = Get-BackendPython
+            $env:USE_SQLITE_LOCAL = "1"
+            Push-Location "backend"
+            & $py -m pytest -m "not postgres"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Pop-Location
+
+            Push-Location "frontend"
+            npm test
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
         "lint" {
             $py = Get-BackendPython
             Push-Location "backend"
@@ -85,6 +98,7 @@ try {
         "schema" {
             $py = Get-BackendPython
             $env:DJANGO_SETTINGS_MODULE = "config.settings.test"
+            $env:USE_SQLITE_LOCAL = "1"
             Push-Location "backend"
             & $py manage.py spectacular --file ../docs/api/openapi.yaml --validate
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

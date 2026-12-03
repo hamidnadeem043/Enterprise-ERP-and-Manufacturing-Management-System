@@ -43,6 +43,19 @@ test-results/
 backups/*.sql
 backups/*.dump
 
+# Non-code documents, presentations, spreadsheets, archives
+*.pptx
+*.ppt
+*.docx
+*.doc
+*.xlsx
+*.xls
+*.pdf
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
 # OS & IDEs
 .DS_Store
 Thumbs.db
