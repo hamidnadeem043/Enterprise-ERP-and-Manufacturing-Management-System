@@ -2,7 +2,7 @@
 
 Production-grade **Modular Monolith** ERP covering the complete **order-to-cash** and manufacturing lifecycle (Customer Order -> Stock Reservation -> Purchase Requisition & Approval -> Purchase Order -> Goods Receipt -> BOM Work Order & Production -> Dispatch -> Invoice & Balanced General Ledger).
 
-> **Build Status:** Phase 1 complete (Repository skeleton, Docker Compose, split settings, CI, linting, `.env.example`, observability baseline, and foundational ADRs).
+> **Build Status:** Phase 2 complete (`accounts` RBAC, Argon2id, JWT + HttpOnly CSRF-protected refresh cookie rotation/blacklisting, login lockout/throttling, append-only `audit` log, and automated security tests).
 
 ## Tech Stack
 

@@ -3,5 +3,550 @@ info:
   title: Enterprise ERP & Manufacturing Management API
   version: 1.0.0
   description: Modular monolith REST API for order-to-cash and manufacturing operations.
-paths: {}
-components: {}
+paths:
+  /api/v1/accounts/auth/csrf/:
+    get:
+      operationId: accounts_auth_csrf_retrieve
+      description: Issue a CSRF cookie and token for SPA cookie-protected auth requests.
+      tags:
+      - accounts
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfTokenResponse'
+          description: ''
+  /api/v1/accounts/auth/login/:
+    post:
+      operationId: accounts_auth_login_create
+      description: 'Public login endpoint: returns memory-only access JWT and sets
+        HttpOnly refresh cookie.'
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/accounts/auth/logout/:
+    post:
+      operationId: accounts_auth_logout_create
+      description: 'CSRF-protected authenticated logout: blacklists refresh token
+        and clears cookie.'
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/accounts/auth/refresh/:
+    post:
+      operationId: accounts_auth_refresh_create
+      description: 'CSRF-protected refresh endpoint: rotates and blacklists HttpOnly
+        refresh cookie.'
+      tags:
+      - accounts
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/v1/accounts/me/:
+    get:
+      operationId: accounts_me_retrieve
+      description: Return the currently authenticated user's profile.
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+          description: ''
+  /api/v1/accounts/me/password/:
+    post:
+      operationId: accounts_me_password_create
+      description: Allow an authenticated user to rotate their own Argon2 password.
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePassword'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+          description: ''
+  /api/v1/accounts/users/:
+    get:
+      operationId: accounts_users_list
+      description: List users (admin/manager) or create a user (admin only).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserPublicList'
+          description: ''
+    post:
+      operationId: accounts_users_create
+      description: List users (admin/manager) or create a user (admin only).
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+          description: ''
+  /api/v1/accounts/users/{id}/:
+    get:
+      operationId: accounts_users_retrieve
+      description: Retrieve (self, admin, manager) or update (admin only) a user within
+        company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+          description: ''
+    patch:
+      operationId: accounts_users_partial_update
+      description: Retrieve (self, admin, manager) or update (admin only) a user within
+        company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - accounts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUserUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUserUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUserUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+          description: ''
+  /api/v1/audit/logs/:
+    get:
+      operationId: audit_logs_list
+      description: List append-only audit events (restricted to admin and manager
+        roles).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditLogList'
+          description: ''
+  /api/v1/audit/logs/{id}/:
+    get:
+      operationId: audit_logs_retrieve
+      description: Retrieve a single audit event within the caller's company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+          description: ''
+components:
+  schemas:
+    AuditLog:
+      type: object
+      description: Serialized view of an immutable audit log entry.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        actor:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        actor_username:
+          type: string
+          readOnly: true
+        actor_role:
+          type: string
+          readOnly: true
+        action:
+          type: string
+          readOnly: true
+        target_type:
+          type: string
+          readOnly: true
+        target_id:
+          type: string
+          readOnly: true
+        before_values:
+          readOnly: true
+        after_values:
+          readOnly: true
+        ip_address:
+          type: string
+          readOnly: true
+          nullable: true
+        trace_id:
+          type: string
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - actor_role
+      - actor_username
+      - after_values
+      - before_values
+      - company_code
+      - created_at
+      - id
+      - ip_address
+      - target_id
+      - target_type
+      - trace_id
+    ChangePassword:
+      type: object
+      description: Self-service password change payload.
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+        new_password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+          minLength: 12
+      required:
+      - current_password
+      - new_password
+    CsrfTokenResponse:
+      type: object
+      description: Response payload for CSRF initialization endpoint.
+      properties:
+        csrf_token:
+          type: string
+      required:
+      - csrf_token
+    LoginRequest:
+      type: object
+      description: Credentials payload for login.
+      properties:
+        username:
+          type: string
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+      required:
+      - password
+      - username
+    LoginResponse:
+      type: object
+      description: Login and refresh response (access token in body only; refresh
+        in HttpOnly cookie).
+      properties:
+        access:
+          type: string
+        csrf_token:
+          type: string
+        user:
+          $ref: '#/components/schemas/UserPublic'
+      required:
+      - access
+      - user
+    MessageResponse:
+      type: object
+      description: Simple confirmation response payload.
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    PaginatedAuditLogList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+    PaginatedUserPublicList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPublic'
+    PatchedUserUpdate:
+      type: object
+      description: Admin-only user update serializer.
+      properties:
+        full_name:
+          type: string
+          maxLength: 150
+          minLength: 2
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+        unlock:
+          type: boolean
+          default: false
+    RoleEnum:
+      enum:
+      - sales
+      - warehouse
+      - procurement
+      - production
+      - finance
+      - manager
+      - admin
+      type: string
+      description: |-
+        * `sales` - Sales
+        * `warehouse` - Warehouse
+        * `procurement` - Procurement
+        * `production` - Production
+        * `finance` - Finance
+        * `manager` - Manager
+        * `admin` - Admin
+    UserCreate:
+      type: object
+      description: Admin-only user creation serializer.
+      properties:
+        username:
+          type: string
+          maxLength: 150
+          minLength: 3
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        full_name:
+          type: string
+          maxLength: 150
+          minLength: 2
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 256
+          minLength: 12
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - email
+      - full_name
+      - password
+      - role
+      - username
+    UserPublic:
+      type: object
+      description: Safe user representation (never exposes password hash or secrets).
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        is_locked:
+          type: boolean
+          readOnly: true
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - company_code
+      - created_at
+      - email
+      - full_name
+      - id
+      - is_active
+      - is_locked
+      - last_login
+      - role
+      - username
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

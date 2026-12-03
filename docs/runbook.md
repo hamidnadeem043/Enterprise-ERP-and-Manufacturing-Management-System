@@ -17,8 +17,20 @@
    # Windows PowerShell:
    .\scripts\dev.ps1 -Task run
    ```
-3. Verify service health:
-   - Backend health: `GET http://localhost:8080/health` (or `http://127.0.0.1:8000/health`) -> `{"status": "ok", "database": "ok"}`
+3. Verify the stack is healthy:
+   ```bash
+   docker compose ps
+   docker compose exec backend python manage.py migrate
+   curl -fsS http://127.0.0.1:8080/health
+   curl -fsS http://127.0.0.1:8000/health
+   curl -fsS http://127.0.0.1:9090/-/ready
+   curl -fsS http://127.0.0.1:3000/api/health
+   ```
+   Healthy output looks like:
+   - `docker compose ps`: all 5 services (`db`, `backend`, `frontend`, `prometheus`, `grafana`) show `Up` (with `db` and `backend` showing `(healthy)`), and `db` has **no** host port mapping.
+   - `curl -fsS http://127.0.0.1:8080/health` and `:8000/health`: `{"status": "ok", "database": "ok"}`
+   - `curl -fsS http://127.0.0.1:9090/-/ready`: `Prometheus Server is Ready.`
+   - `curl -fsS http://127.0.0.1:3000/api/health`: `{"database":"ok", ...}`
    - Frontend shell: `http://localhost:8080`
    - Prometheus: `http://localhost:9090`
    - Grafana: `http://localhost:3000`
