@@ -141,6 +141,7 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "accounts.User"
 
 # --- Request Size & Upload Restrictions (no file upload in MVP) ---
 DATA_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024  # 2 MiB
@@ -191,7 +192,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 25,
 }
 
-# --- SimpleJWT ---
+# --- SimpleJWT & Refresh Cookie Policy ---
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(
         minutes=int(get_env("JWT_ACCESS_TOKEN_MINUTES", default="15"))
@@ -205,7 +206,18 @@ SIMPLE_JWT = {
     "ALGORITHM": "HS256",
     "SIGNING_KEY": JWT_SIGNING_KEY,
     "AUTH_HEADER_TYPES": ("Bearer",),
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
 }
+
+JWT_REFRESH_COOKIE_NAME = "erp_refresh_token"
+JWT_REFRESH_COOKIE_PATH = "/api/v1/accounts/auth/"
+JWT_REFRESH_COOKIE_SECURE = True
+JWT_REFRESH_COOKIE_HTTPONLY = True
+JWT_REFRESH_COOKIE_SAMESITE = "Strict"
+
+ACCOUNT_LOCKOUT_MAX_ATTEMPTS = 5
+ACCOUNT_LOCKOUT_DURATION_MINUTES = 15
 
 # --- OpenAPI (drf-spectacular) ---
 SPECTACULAR_SETTINGS = {
