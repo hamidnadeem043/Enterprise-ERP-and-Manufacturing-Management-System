@@ -203,6 +203,73 @@ def test_locked_user_blocked_by_permissions_and_admin_can_unlock(role_users):
 
 
 @pytest.mark.django_db
+def test_explicit_admin_unlock_endpoint_and_audit(role_users):
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.audit.models import AuditLog
+
+    sales = role_users[UserRole.SALES]
+    admin = role_users[UserRole.ADMIN]
+    manager = role_users[UserRole.MANAGER]
+    sales.locked_until = timezone.now() + timedelta(minutes=15)
+    sales.failed_login_attempts = 5
+    sales.save(update_fields=["locked_until", "failed_login_attempts"])
+
+    client = APIClient()
+    client.force_authenticate(user=manager)
+    assert client.post(f"/api/v1/accounts/users/{sales.id}/unlock/").status_code == 403
+
+    client.force_authenticate(user=admin)
+    resp = client.post(f"/api/v1/accounts/users/{sales.id}/unlock/")
+    assert resp.status_code == 200
+    assert resp.json()["is_locked"] is False
+
+    audit = AuditLog.objects.filter(
+        action="accounts.user_unlocked",
+        target_id=str(sales.id),
+    ).first()
+    assert audit is not None
+    assert audit.actor_id == admin.id
+    assert audit.before_values["failed_login_attempts"] == 5
+    assert audit.after_values["failed_login_attempts"] == 0
+
+
+@pytest.mark.django_db
+def test_user_cannot_be_hard_deleted_and_deactivation_preserves_audit(role_users):
+    from apps.accounts.models import UserDeletionForbiddenError
+    from apps.audit.models import AuditLog
+
+    admin = role_users[UserRole.ADMIN]
+    sales = role_users[UserRole.SALES]
+    prior_log = record_audit_event(
+        action="auth.login_success",
+        target_type="accounts.User",
+        target_id=str(sales.id),
+        actor=sales,
+    )
+
+    with pytest.raises(UserDeletionForbiddenError):
+        sales.delete()
+    with pytest.raises(UserDeletionForbiddenError):
+        User.objects.filter(id=sales.id).delete()
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+    resp = client.patch(
+        f"/api/v1/accounts/users/{sales.id}/",
+        {"is_active": False},
+        format="json",
+    )
+    assert resp.status_code == 200
+    assert resp.json()["is_active"] is False
+    assert AuditLog.objects.filter(id=prior_log.id, actor_id=sales.id).exists()
+    assert AuditLog.objects.filter(
+        action="accounts.user_updated",
+        target_id=str(sales.id),
+    ).exists()
+
+
+@pytest.mark.django_db
 def test_object_level_company_guard_on_permission_classes(role_users):
     from types import SimpleNamespace
     from apps.accounts.permissions import IsSelfOrAdminOrManager

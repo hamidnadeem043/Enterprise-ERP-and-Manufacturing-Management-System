@@ -10,6 +10,7 @@ from apps.accounts.views import (
     RefreshView,
     UserDetailView,
     UserListCreateView,
+    UserUnlockView,
 )
 
 app_name = "accounts"
@@ -23,4 +24,5 @@ urlpatterns = [
     path("me/password/", ChangePasswordView.as_view(), name="me-password"),
     path("users/", UserListCreateView.as_view(), name="user-list-create"),
     path("users/<uuid:pk>/", UserDetailView.as_view(), name="user-detail"),
+    path("users/<uuid:pk>/unlock/", UserUnlockView.as_view(), name="user-unlock"),
 ]

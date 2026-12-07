@@ -116,3 +116,41 @@ def test_postgresql_trigger_blocks_raw_sql_audit_mutation():
                 "DELETE FROM audit_auditlog WHERE id = %s",
                 [str(entry.id)],
             )
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db
+def test_user_deactivation_does_not_conflict_with_postgres_audit_trigger():
+    assert connection.vendor == "postgresql"
+    admin = User.objects.create_user(
+        username="pg_admin",
+        email="pg_admin@apex-erp.test",
+        full_name="PG Admin",
+        password=STRONG_PASSWORD,
+        role=UserRole.ADMIN,
+    )
+    target = User.objects.create_user(
+        username="pg_sales",
+        email="pg_sales@apex-erp.test",
+        full_name="PG Sales",
+        password=STRONG_PASSWORD,
+        role=UserRole.SALES,
+    )
+    existing_log = record_audit_event(
+        action="auth.login_success",
+        target_type="accounts.User",
+        target_id=str(target.id),
+        actor=target,
+    )
+
+    client = APIClient()
+    client.force_authenticate(user=admin)
+    resp = client.patch(
+        f"/api/v1/accounts/users/{target.id}/",
+        {"is_active": False},
+        format="json",
+    )
+    assert resp.status_code == 200
+    target.refresh_from_db()
+    assert target.is_active is False
+    assert AuditLog.objects.filter(id=existing_log.id, actor_id=target.id).exists()

@@ -377,3 +377,35 @@ def change_own_password(
             request=request,
             company_code=locked_user.company_code,
         )
+
+
+def unlock_user(
+    *,
+    actor: User,
+    target_user: User,
+    request: HttpRequest | None = None,
+) -> User:
+    """Explicit admin unlock operation clearing lockout counters with audit logging."""
+    with transaction.atomic():
+        locked_target = User.objects.select_for_update().get(pk=target_user.pk)
+        before_values = {
+            "failed_login_attempts": locked_target.failed_login_attempts,
+            "locked_until": (
+                locked_target.locked_until.isoformat() if locked_target.locked_until else None
+            ),
+        }
+        locked_target.failed_login_attempts = 0
+        locked_target.locked_until = None
+        locked_target.save(update_fields=["failed_login_attempts", "locked_until", "updated_at"])
+
+        record_audit_event(
+            action="accounts.user_unlocked",
+            target_type="accounts.User",
+            target_id=str(locked_target.id),
+            actor=actor,
+            before_values=before_values,
+            after_values={"failed_login_attempts": 0, "locked_until": None},
+            request=request,
+            company_code=actor.company_code,
+        )
+        return locked_target

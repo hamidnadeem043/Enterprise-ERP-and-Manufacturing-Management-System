@@ -28,6 +28,7 @@ from apps.accounts.services import (
     create_user,
     logout_user,
     refresh_access_token,
+    unlock_user,
     update_user,
 )
 from apps.accounts.throttles import LoginRateThrottle
@@ -239,3 +240,19 @@ class UserDetailView(generics.RetrieveUpdateAPIView):
             request=request,
         )
         return Response(UserPublicSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+class UserUnlockView(APIView):
+    """Admin-only endpoint to unlock a locked-out user account."""
+
+    permission_classes = [RolePermission]
+    allowed_roles = (UserRole.ADMIN,)
+
+    @extend_schema(request=None, responses=UserPublicSerializer)
+    def post(self, request, pk):
+        target_user = generics.get_object_or_404(
+            list_users_for_company(company_code=request.user.company_code),
+            pk=pk,
+        )
+        unlocked = unlock_user(actor=request.user, target_user=target_user, request=request)
+        return Response(UserPublicSerializer(unlocked).data, status=status.HTTP_200_OK)

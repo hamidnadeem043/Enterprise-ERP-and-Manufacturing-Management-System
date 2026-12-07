@@ -11,7 +11,20 @@ from django.utils import timezone
 from apps.accounts.roles import UserRole
 
 
-class UserManager(BaseUserManager):
+class UserDeletionForbiddenError(PermissionError):
+    """Raised when attempting to hard-delete a user record."""
+
+
+class ImmutableUserQuerySet(models.QuerySet):
+    """Prevent bulk hard-deletes on User records to preserve audit history."""
+
+    def delete(self):
+        raise UserDeletionForbiddenError(
+            "Users cannot be hard-deleted; deactivate with is_active=False instead."
+        )
+
+
+class UserManager(BaseUserManager.from_queryset(ImmutableUserQuerySet)):
     """Custom manager enforcing non-empty validated passwords and explicit roles."""
 
     def create_user(
@@ -116,6 +129,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     def is_locked(self) -> bool:
         """Return True while the temporary login lockout window is active."""
         return self.locked_until is not None and self.locked_until > timezone.now()
+
+    def delete(self, *args, **kwargs):
+        raise UserDeletionForbiddenError(
+            "Users cannot be hard-deleted; deactivate with is_active=False instead."
+        )
 
     def __str__(self) -> str:
         return f"{self.username} ({self.role})"
