@@ -24,3 +24,7 @@ Storing JWTs in `localStorage` or `sessionStorage` exposes long-lived credential
 
 - **Positive:** Protects refresh tokens from XSS exfiltration, prevents refresh replay via blacklisting, and blocks CSRF on cookie-authenticated endpoints.
 - **Negative:** A browser tab reload clears the in-memory access token, requiring a silent `POST /api/v1/accounts/auth/refresh/` call (with CSRF header and HttpOnly cookie) on app bootstrap.
+
+## Reverse Proxy & SameSite=Strict Confirmation
+
+In production and Docker Compose (`frontend/nginx.conf`), the browser loads the SPA and issues API calls to `/api/v1/*` on the **exact same origin** (`https://<host>` in prod, `http://127.0.0.1:8080` locally). Nginx proxies `/api/` to `backend:8000` with `Host`, `X-Real-IP`, `X-Forwarded-For`, and `X-Forwarded-Proto`. Because `/api/v1/accounts/auth/login/`, `/refresh/`, and `/logout/` share the same origin and scheme as the frontend, `SameSite=Strict` cookies (with `Path=/api/v1/accounts/auth/` and `Secure` over HTTPS TLS termination) are sent reliably on `fetch(..., { credentials: "include" })` while remaining blocked on cross-site requests.

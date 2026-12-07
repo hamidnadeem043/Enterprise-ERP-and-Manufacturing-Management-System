@@ -219,6 +219,28 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserPublic'
           description: ''
+  /api/v1/accounts/users/{id}/unlock/:
+    post:
+      operationId: accounts_users_unlock_create
+      description: Admin-only endpoint to unlock a locked-out user account.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - accounts
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublic'
+          description: ''
   /api/v1/audit/logs/:
     get:
       operationId: audit_logs_list
@@ -263,6 +285,276 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuditLog'
+          description: ''
+  /api/v1/inventory/adjustments/:
+    post:
+      operationId: inventory_adjustments_create
+      description: Record an audited stock adjustment.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustment'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockAdjustment'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockAdjustment'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovementResponse'
+          description: ''
+  /api/v1/inventory/products/:
+    get:
+      operationId: inventory_products_list
+      description: List products or create a new SKU (warehouse/manager/admin).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductList'
+          description: ''
+    post:
+      operationId: inventory_products_create
+      description: List products or create a new SKU (warehouse/manager/admin).
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProductCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+  /api/v1/inventory/products/{id}/:
+    get:
+      operationId: inventory_products_retrieve
+      description: Retrieve or update a product scoped to the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+    patch:
+      operationId: inventory_products_partial_update
+      description: Retrieve or update a product scoped to the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProductUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProductUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProductUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+          description: ''
+  /api/v1/inventory/receipts/:
+    post:
+      operationId: inventory_receipts_create
+      description: Record a direct stock receipt into a warehouse.
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockReceipt'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/StockReceipt'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StockReceipt'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockMovementResponse'
+          description: ''
+  /api/v1/inventory/stock/:
+    get:
+      operationId: inventory_stock_list
+      description: Query current stock balances per product and warehouse.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedStockBalanceList'
+          description: ''
+  /api/v1/inventory/transactions/:
+    get:
+      operationId: inventory_transactions_list
+      description: Read-only view of the append-only inventory ledger.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInventoryTransactionList'
+          description: ''
+  /api/v1/inventory/warehouses/:
+    get:
+      operationId: inventory_warehouses_list
+      description: List warehouses (all operational roles) or create one (warehouse/manager/admin).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWarehouseList'
+          description: ''
+    post:
+      operationId: inventory_warehouses_create
+      description: List warehouses (all operational roles) or create one (warehouse/manager/admin).
+      tags:
+      - inventory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WarehouseCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WarehouseCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WarehouseCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
+          description: ''
+  /api/v1/inventory/warehouses/{id}/:
+    get:
+      operationId: inventory_warehouses_retrieve
+      description: Retrieve a warehouse scoped to the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Warehouse'
           description: ''
 components:
   schemas:
@@ -350,6 +642,87 @@ components:
           type: string
       required:
       - csrf_token
+    InventoryTransaction:
+      type: object
+      description: Immutable inventory ledger entry representation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        transaction_type:
+          allOf:
+          - $ref: '#/components/schemas/TransactionTypeEnum'
+          readOnly: true
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        reserved_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        reference_type:
+          type: string
+          readOnly: true
+        reference_id:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_by_username:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - created_by_username
+      - currency
+      - id
+      - notes
+      - product
+      - product_sku
+      - quantity_delta
+      - reference_id
+      - reference_type
+      - reserved_delta
+      - transaction_type
+      - unit_cost
+      - warehouse
+      - warehouse_code
     LoginRequest:
       type: object
       description: Credentials payload for login.
@@ -409,6 +782,75 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedInventoryTransactionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InventoryTransaction'
+    PaginatedProductList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+    PaginatedStockBalanceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/StockBalance'
     PaginatedUserPublicList:
       type: object
       required:
@@ -432,6 +874,51 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UserPublic'
+    PaginatedWarehouseList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Warehouse'
+    PatchedProductUpdate:
+      type: object
+      description: Input validation for product updates.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        is_active:
+          type: boolean
     PatchedUserUpdate:
       type: object
       description: Admin-only user update serializer.
@@ -447,6 +934,122 @@ components:
         unlock:
           type: boolean
           default: false
+    Product:
+      type: object
+      description: Product output representation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        sku:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        product_type:
+          allOf:
+          - $ref: '#/components/schemas/ProductTypeEnum'
+          readOnly: true
+        unit_of_measure:
+          type: string
+          readOnly: true
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - company_code
+      - created_at
+      - currency
+      - id
+      - is_active
+      - name
+      - product_type
+      - reorder_level
+      - sku
+      - unit_cost
+      - unit_of_measure
+      - unit_price
+      - updated_at
+    ProductCreate:
+      type: object
+      description: Input validation for product creation.
+      properties:
+        sku:
+          type: string
+          maxLength: 64
+          minLength: 2
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+        product_type:
+          $ref: '#/components/schemas/ProductTypeEnum'
+        unit_of_measure:
+          type: string
+          default: EA
+          maxLength: 16
+          minLength: 1
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          default: '0.0000'
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+        reorder_level:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          default: '0.0000'
+      required:
+      - name
+      - product_type
+      - sku
+    ProductTypeEnum:
+      enum:
+      - raw_material
+      - component
+      - finished_good
+      type: string
+      description: |-
+        * `raw_material` - Raw Material
+        * `component` - Component
+        * `finished_good` - Finished Good
     RoleEnum:
       enum:
       - sales
@@ -465,6 +1068,141 @@ components:
         * `finance` - Finance
         * `manager` - Manager
         * `admin` - Admin
+    StockAdjustment:
+      type: object
+      description: Input validation for cycle-count / shrinkage adjustment.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        quantity_delta:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        notes:
+          type: string
+          maxLength: 255
+          minLength: 3
+      required:
+      - notes
+      - product_id
+      - quantity_delta
+      - warehouse_id
+    StockBalance:
+      type: object
+      description: Materialized stock balance per product and warehouse.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        warehouse_name:
+          type: string
+          readOnly: true
+        quantity_on_hand:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_reserved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_available:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - id
+      - product
+      - product_name
+      - product_sku
+      - quantity_available
+      - quantity_on_hand
+      - quantity_reserved
+      - updated_at
+      - warehouse
+      - warehouse_code
+      - warehouse_name
+    StockMovementResponse:
+      type: object
+      description: Combined ledger entry + updated balance response.
+      properties:
+        transaction:
+          $ref: '#/components/schemas/InventoryTransaction'
+        balance:
+          $ref: '#/components/schemas/StockBalance'
+      required:
+      - balance
+      - transaction
+    StockReceipt:
+      type: object
+      description: Input validation for direct warehouse stock receipt.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - product_id
+      - quantity
+      - warehouse_id
+    TransactionTypeEnum:
+      enum:
+      - receipt
+      - reserve
+      - release
+      - issue
+      - issue_reserved
+      - adjustment
+      type: string
+      description: |-
+        * `receipt` - Receipt
+        * `reserve` - Reserve
+        * `release` - Release Reservation
+        * `issue` - Issue
+        * `issue_reserved` - Issue Reserved
+        * `adjustment` - Adjustment
     UserCreate:
       type: object
       description: Admin-only user creation serializer.
@@ -545,6 +1283,66 @@ components:
       - last_login
       - role
       - username
+    Warehouse:
+      type: object
+      description: Warehouse output representation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        location:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - company_code
+      - created_at
+      - id
+      - is_active
+      - location
+      - name
+      - updated_at
+    WarehouseCreate:
+      type: object
+      description: Input validation for warehouse creation.
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 2
+        name:
+          type: string
+          maxLength: 150
+          minLength: 2
+        location:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - code
+      - name
   securitySchemes:
     jwtAuth:
       type: http
