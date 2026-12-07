@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+storybook-static/
+.vite/
+playwright-report/
+test-results/
+.env
+.env.*
+!.env.example
+.git/
+*.log
