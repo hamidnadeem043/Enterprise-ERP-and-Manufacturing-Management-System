@@ -56,6 +56,35 @@ services:
     cap_drop:
       - ALL
 
+  backend-test:
+    profiles: ["test"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.test
+    env_file:
+      - .env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      USE_SQLITE_LOCAL: "0"
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      # Used only by the isolated test profile to create/drop the throwaway test DB.
+      POSTGRES_APP_USER: ${POSTGRES_ADMIN_USER:?Set POSTGRES_ADMIN_USER in .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_TEST_DB: erp_test_throwaway
+      PYTEST_ADDOPTS: "-o cache_dir=/tmp/pytest_cache"
+      COVERAGE_FILE: /tmp/.coverage
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - erp_internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
   frontend:
     build:
       context: ./frontend

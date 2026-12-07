@@ -43,6 +43,10 @@ elif not os.environ.get("POSTGRES_HOST"):
     raise ImproperlyConfigured(
         "POSTGRES_HOST must be set for test runs, or set USE_SQLITE_LOCAL=1 for quick local runs."
     )
+else:
+    DATABASES["default"]["TEST"] = {
+        "NAME": os.environ.get("POSTGRES_TEST_DB", "erp_test_throwaway"),
+    }
 
 CACHES = {
     "default": {

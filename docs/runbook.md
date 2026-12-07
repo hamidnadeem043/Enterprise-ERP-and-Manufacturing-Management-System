@@ -35,6 +35,13 @@
    - Prometheus: `http://localhost:9090`
    - Grafana: `http://localhost:3000`
 
+4. Run the PostgreSQL-backed test suite (uses the isolated `test` Compose profile and a throwaway `erp_test_throwaway` database, leaving the production `backend` image and `erp_db` untouched):
+   ```powershell
+   docker compose --profile test build backend-test
+   docker compose --profile test run --rm backend-test pytest -m postgres
+   docker compose --profile test run --rm backend-test pytest --cov=apps --cov=config --cov-report=term-missing
+   ```
+
 ## 2. Production Deployment & TLS Termination
 
 - Set `DJANGO_SETTINGS_MODULE=config.settings.prod` in the production `.env`.
