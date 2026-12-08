@@ -556,6 +556,263 @@ paths:
               schema:
                 $ref: '#/components/schemas/Warehouse'
           description: ''
+  /api/v1/sales/customers/:
+    get:
+      operationId: sales_customers_list
+      description: List or create customers within the caller's company scope.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerList'
+          description: ''
+    post:
+      operationId: sales_customers_create
+      description: List or create customers within the caller's company scope.
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/sales/customers/{id}/:
+    get:
+      operationId: sales_customers_retrieve
+      description: Retrieve or update a customer scoped to the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    patch:
+      operationId: sales_customers_partial_update
+      description: Retrieve or update a customer scoped to the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/sales/orders/:
+    get:
+      operationId: sales_orders_list
+      description: List visible sales orders or idempotently create a new sales order.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSalesOrderList'
+          description: ''
+    post:
+      operationId: sales_orders_create
+      description: List visible sales orders or idempotently create a new sales order.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Unique per-user key to make order creation idempotent across
+          retries.
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+          description: ''
+  /api/v1/sales/orders/{id}/:
+    get:
+      operationId: sales_orders_retrieve
+      description: Retrieve a sales order with object-level IDOR checks.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+          description: ''
+  /api/v1/sales/orders/{id}/cancel/:
+    post:
+      operationId: sales_orders_cancel_create
+      description: Cancel a DRAFT or RESERVED sales order and release reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCancel'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCancel'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SalesOrderCancel'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+          description: ''
+  /api/v1/sales/orders/{id}/dispatch/:
+    post:
+      operationId: sales_orders_dispatch_create
+      description: Dispatch a RESERVED sales order (warehouse, manager, or admin).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+          description: ''
+  /api/v1/sales/orders/{id}/reserve/:
+    post:
+      operationId: sales_orders_reserve_create
+      description: Reserve stock for a DRAFT sales order.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrder'
+          description: ''
 components:
   schemas:
     AuditLog:
@@ -642,6 +899,86 @@ components:
           type: string
       required:
       - csrf_token
+    Customer:
+      type: object
+      description: Customer output representation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        billing_address:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - billing_address
+      - code
+      - company_code
+      - created_at
+      - email
+      - id
+      - is_active
+      - name
+      - phone
+      - updated_at
+    CustomerCreate:
+      type: object
+      description: Input validation for creating a customer.
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 2
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+        email:
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          default: ''
+          maxLength: 32
+        billing_address:
+          type: string
+          default: ''
+          maxLength: 1000
+      required:
+      - code
+      - name
     InventoryTransaction:
       type: object
       description: Immutable inventory ledger entry representation.
@@ -782,6 +1119,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedCustomerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
     PaginatedInventoryTransactionList:
       type: object
       required:
@@ -828,6 +1188,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    PaginatedSalesOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesOrder'
     PaginatedStockBalanceList:
       type: object
       required:
@@ -897,6 +1280,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Warehouse'
+    PatchedCustomerUpdate:
+      type: object
+      description: Input validation for updating a customer.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 32
+        billing_address:
+          type: string
+          maxLength: 1000
+        is_active:
+          type: boolean
     PatchedProductUpdate:
       type: object
       description: Input validation for product updates.
@@ -1068,6 +1473,225 @@ components:
         * `finance` - Finance
         * `manager` - Manager
         * `admin` - Admin
+    SalesOrder:
+      type: object
+      description: Serialized sales order with nested lines.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        order_number:
+          type: string
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_code:
+          type: string
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        subtotal_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_by_username:
+          type: string
+          readOnly: true
+        reserved_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        dispatched_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesOrderLine'
+          readOnly: true
+      required:
+      - cancelled_at
+      - company_code
+      - created_at
+      - created_by
+      - created_by_username
+      - currency
+      - customer
+      - customer_code
+      - customer_name
+      - dispatched_at
+      - id
+      - lines
+      - notes
+      - order_number
+      - reserved_at
+      - status
+      - subtotal_amount
+      - tax_amount
+      - total_amount
+      - updated_at
+      - warehouse
+      - warehouse_code
+    SalesOrderCancel:
+      type: object
+      description: Optional cancellation reason.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    SalesOrderCreate:
+      type: object
+      description: Input validation for creating a sales order.
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        auto_reserve:
+          type: boolean
+          default: true
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesOrderLineInput'
+      required:
+      - customer_id
+      - lines
+      - warehouse_id
+    SalesOrderLine:
+      type: object
+      description: Serialized order line with snapshotted price and currency.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_price_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - currency
+      - id
+      - line_total
+      - product
+      - product_name
+      - product_sku
+      - quantity
+      - unit_price_snapshot
+    SalesOrderLineInput:
+      type: object
+      description: Input line item for order creation.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+      required:
+      - product_id
+      - quantity
+    StatusEnum:
+      enum:
+      - draft
+      - reserved
+      - dispatched
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `reserved` - Reserved
+        * `dispatched` - Dispatched
+        * `cancelled` - Cancelled
     StockAdjustment:
       type: object
       description: Input validation for cycle-count / shrinkage adjustment.

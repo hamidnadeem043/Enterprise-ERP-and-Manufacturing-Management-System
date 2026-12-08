@@ -35,6 +35,11 @@
    - Prometheus: `http://localhost:9090`
    - Grafana: `http://localhost:3000`
 
+4. Bootstrap the initial admin user from environment variables (set real `ERP_INITIAL_ADMIN_*` values in `.env`, never `CHANGE_ME_*`):
+   ```powershell
+   docker compose exec backend python manage.py create_initial_admin
+   ```
+
 4. Run the PostgreSQL-backed test suite (uses the isolated `test` Compose profile and a throwaway `erp_test_throwaway` database, leaving the production `backend` image and `erp_db` untouched):
    ```powershell
    docker compose --profile test build backend-test

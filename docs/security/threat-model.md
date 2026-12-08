@@ -20,9 +20,15 @@ This living threat model is mapped to OWASP Top 10 and updated with each build p
 | **Denial of Service** | Brute-force login flooding, **username lockout abuse (account DoS)**, oversized payloads | `LoginRateThrottle` (`5/minute` per IP) limits brute-force velocity and slows targeted username lockout abuse; 5-attempt lockout auto-expires after `15 minutes`; explicit admin unlock endpoint (`POST /api/v1/accounts/users/<id>/unlock/`) restores locked accounts with `accounts.user_unlocked` audit trail; `AnonRateThrottle` (`30/minute`), `UserRateThrottle` (`300/minute`), 2 MiB `DATA_UPLOAD_MAX_MEMORY_SIZE`, `FILE_UPLOAD_MAX_MEMORY_SIZE=0`, Gunicorn request timeout. | A04 Insecure Design, A05 Security Misconfiguration |
 | **Elevation of Privilege** | IDOR on user IDs, horizontal/vertical RBAC bypass, self-deactivation, container/DB breakout | `RolePermission` deny-by-default on every view, `IsSelfOrAdminOrManager` + `company_code` scoping on `/users/<id>/`, admins blocked from self-demotion/self-deactivation, non-root containers, `cap_drop: ALL`, `no-new-privileges`, least-privilege `erp_app` DB role, separation of duties (Phase 5). | A01 Broken Access Control |
 
-## Open Items for Upcoming Phases
-- Phase 4–7: Document idempotency replay on sales orders, separation-of-duties bypass on procurement approvals, BOM cost tampering, and general ledger imbalance threats.
-
 ## Phase 3 Controls (Inventory & Concurrency)
 - **Race-Condition Overselling / Negative Stock (Tampering / Elevation):** Serialized by `StockBalance.objects.select_for_update()` inside `transaction.atomic()`, backed by PostgreSQL `CheckConstraint`s (`quantity_on_hand >= 0`, `quantity_reserved >= 0`, `quantity_on_hand >= quantity_reserved`).
 - **Stock Ledger Tampering (Repudiation / Tampering):** `InventoryTransaction` is append-only at ORM (`LedgerImmutabilityError`) and PostgreSQL trigger (`inventory_ledger_immutable`) levels; adjustments require notes and write `AuditLog` entries with before/after quantities.
+
+## Phase 4 Controls (Sales Orders, Idempotency & Deadlocks)
+- **Idempotency Replay / Payload Tampering (Tampering / DoS):** `Idempotency-Key` is scoped per `(user, endpoint, idempotency_key)` with a DB unique constraint and SHA-256 request hash; identical retries return the cached response without duplicate reservations, while differing payloads for an existing key fail with `409 Conflict`.
+- **Multi-Item Deadlocks (DoS / Correctness):** `reserve_stock_batch`, `release_reservation_batch`, and `issue_reserved_stock_batch` acquire `SELECT ... FOR UPDATE` locks in deterministic `(product_id, warehouse_id)` order.
+- **Horizontal Order IDOR & Dispatch Separation (Elevation of Privilege):** `SalesOrderObjectPermission` restricts `sales` users to their own `created_by` orders (`403` on peer orders, `404` across companies), and restricts `/dispatch/` to `warehouse`, `manager`, and `admin` roles.
+- **Price Tampering (Tampering):** `SalesOrderLine` snapshots `unit_price` and `currency` from `Product` server-side; client price overrides are not accepted.
+
+## Open Items for Upcoming Phases
+- Phase 5–7: Document separation-of-duties bypass on procurement approvals, BOM cost tampering, and general ledger imbalance threats.
