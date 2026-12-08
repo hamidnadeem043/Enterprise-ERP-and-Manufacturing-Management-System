@@ -58,6 +58,29 @@ def _lock_stock_balance(
     )
 
 
+def _lock_stock_balances_for_items(
+    *,
+    company_code: str,
+    items: list[tuple[Product, Warehouse]],
+) -> dict[tuple[str, str], StockBalance]:
+    """Ensure and lock StockBalance rows in deterministic (product_id, warehouse_id) order."""
+    unique_pairs: dict[tuple[str, str], tuple[Product, Warehouse]] = {}
+    for product, warehouse in items:
+        key = (str(product.id), str(warehouse.id))
+        unique_pairs[key] = (product, warehouse)
+
+    sorted_keys = sorted(unique_pairs.keys())
+    locked: dict[tuple[str, str], StockBalance] = {}
+    for key in sorted_keys:
+        product, warehouse = unique_pairs[key]
+        locked[key] = _lock_stock_balance(
+            company_code=company_code,
+            product=product,
+            warehouse=warehouse,
+        )
+    return locked
+
+
 def _post_ledger_movement(
     *,
     actor,
@@ -389,6 +412,150 @@ def issue_stock(
         transaction_type=tx_type,
         quantity_delta=-quantity,
         reserved_delta=reserved_delta,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        notes=notes,
+    )
+
+
+def _post_batch_movements(
+    *,
+    actor,
+    items: list[tuple[Product, Warehouse, Decimal]],
+    transaction_type: str,
+    reference_type: str = "",
+    reference_id: str = "",
+    notes: str = "",
+) -> list[tuple[InventoryTransaction, StockBalance]]:
+    """Apply multi-item ledger movements with deterministic sorted row locking."""
+    if not items:
+        raise InvalidInventoryOperationError("At least one inventory item is required.")
+
+    for product, warehouse, quantity in items:
+        if quantity <= Decimal("0"):
+            raise InvalidInventoryOperationError("Quantity must be greater than zero.")
+        if (
+            product.company_code != actor.company_code
+            or warehouse.company_code != actor.company_code
+        ):
+            raise InvalidInventoryOperationError("Cross-company inventory operation is forbidden.")
+        if not warehouse.is_active:
+            raise InvalidInventoryOperationError("Warehouse is inactive.")
+        if not product.is_active and transaction_type == TransactionType.RESERVE:
+            raise InvalidInventoryOperationError("Product is inactive.")
+
+    with transaction.atomic():
+        locked_balances = _lock_stock_balances_for_items(
+            company_code=actor.company_code,
+            items=[(p, w) for p, w, _ in items],
+        )
+
+        results: list[tuple[InventoryTransaction, StockBalance]] = []
+        for product, warehouse, quantity in items:
+            key = (str(product.id), str(warehouse.id))
+            balance = locked_balances[key]
+
+            if transaction_type == TransactionType.RESERVE:
+                qty_delta = Decimal("0.0000")
+                res_delta = quantity
+            elif transaction_type == TransactionType.RELEASE:
+                qty_delta = Decimal("0.0000")
+                res_delta = -quantity
+            elif transaction_type == TransactionType.ISSUE_RESERVED:
+                qty_delta = -quantity
+                res_delta = -quantity
+            else:
+                raise InvalidInventoryOperationError("Unsupported batch transaction type.")
+
+            new_on_hand = balance.quantity_on_hand + qty_delta
+            new_reserved = balance.quantity_reserved + res_delta
+
+            if new_on_hand < Decimal("0"):
+                raise InsufficientStockError(
+                    f"Insufficient on-hand stock for SKU {product.sku} at {warehouse.code}."
+                )
+            if new_reserved < Decimal("0"):
+                raise InvalidInventoryOperationError(
+                    f"Cannot release more reserved stock than held for SKU {product.sku}."
+                )
+            if new_on_hand < new_reserved:
+                raise InsufficientStockError(
+                    f"Insufficient available stock for SKU {product.sku} at {warehouse.code}."
+                )
+
+            ledger_tx = InventoryTransaction.objects.create(
+                company_code=actor.company_code,
+                product=product,
+                warehouse=warehouse,
+                transaction_type=transaction_type,
+                quantity_delta=qty_delta,
+                reserved_delta=res_delta,
+                unit_cost=product.unit_cost,
+                currency=product.currency,
+                reference_type=reference_type,
+                reference_id=str(reference_id),
+                notes=notes[:255],
+                created_by=actor,
+            )
+            balance.quantity_on_hand = new_on_hand
+            balance.quantity_reserved = new_reserved
+            balance.save(update_fields=["quantity_on_hand", "quantity_reserved", "updated_at"])
+            results.append((ledger_tx, balance))
+
+        return results
+
+
+def reserve_stock_batch(
+    *,
+    actor,
+    items: list[tuple[Product, Warehouse, Decimal]],
+    reference_type: str = "",
+    reference_id: str = "",
+    notes: str = "",
+) -> list[tuple[InventoryTransaction, StockBalance]]:
+    """Atomically reserve multiple items, locking stock rows in deterministic order."""
+    return _post_batch_movements(
+        actor=actor,
+        items=items,
+        transaction_type=TransactionType.RESERVE,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        notes=notes,
+    )
+
+
+def release_reservation_batch(
+    *,
+    actor,
+    items: list[tuple[Product, Warehouse, Decimal]],
+    reference_type: str = "",
+    reference_id: str = "",
+    notes: str = "",
+) -> list[tuple[InventoryTransaction, StockBalance]]:
+    """Atomically release reservations across multiple items in deterministic lock order."""
+    return _post_batch_movements(
+        actor=actor,
+        items=items,
+        transaction_type=TransactionType.RELEASE,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        notes=notes,
+    )
+
+
+def issue_reserved_stock_batch(
+    *,
+    actor,
+    items: list[tuple[Product, Warehouse, Decimal]],
+    reference_type: str = "",
+    reference_id: str = "",
+    notes: str = "",
+) -> list[tuple[InventoryTransaction, StockBalance]]:
+    """Atomically issue reserved stock across multiple items in deterministic lock order."""
+    return _post_batch_movements(
+        actor=actor,
+        items=items,
+        transaction_type=TransactionType.ISSUE_RESERVED,
         reference_type=reference_type,
         reference_id=reference_id,
         notes=notes,
