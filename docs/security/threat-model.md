@@ -30,5 +30,10 @@ This living threat model is mapped to OWASP Top 10 and updated with each build p
 - **Horizontal Order IDOR & Dispatch Separation (Elevation of Privilege):** `SalesOrderObjectPermission` restricts `sales` users to their own `created_by` orders (`403` on peer orders, `404` across companies), and restricts `/dispatch/` to `warehouse`, `manager`, and `admin` roles.
 - **Price Tampering (Tampering):** `SalesOrderLine` snapshots `unit_price` and `currency` from `Product` server-side; client price overrides are not accepted.
 
+## Phase 5 Controls (Procurement, Separation of Duties & Goods Receipts)
+- **Self-Approval / Unauthorized Spend (Elevation of Privilege / Repudiation):** Enforced in `procurement.services` (`SeparationOfDutiesError`, HTTP 403) and PostgreSQL check constraints (`procurement_req_separation_of_duties`, `procurement_po_separation_of_duties`) ensuring requesters/creators can never approve, reject, or issue their own documents.
+- **Approval Race & Duplicate Goods Receipt (Tampering):** Concurrent requisition approvals serialize on `PurchaseRequisition.objects.select_for_update()`; `GoodsReceipt` enforces unique `receipt_number` and `Idempotency-Key` + SHA-256 request hash per `(company_code, purchase_order)` alongside `quantity_received <= quantity_ordered` DB constraint (`OverReceiptError` 409).
+- **Least-Privilege Separation of Warehouse vs. Procurement (Elevation of Privilege):** Only `warehouse`, `manager`, and `admin` can record `/receive/` receipts; `procurement` cannot self-receive physical inventory, and `sales`/`production` cannot mutate procurement records.
+
 ## Open Items for Upcoming Phases
-- Phase 5–7: Document separation-of-duties bypass on procurement approvals, BOM cost tampering, and general ledger imbalance threats.
+- Phase 6–7: Document BOM cost tampering and general ledger imbalance threats.

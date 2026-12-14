@@ -2,7 +2,7 @@
 
 Production-grade **Modular Monolith** ERP covering the complete **order-to-cash** and manufacturing lifecycle (Customer Order -> Stock Reservation -> Purchase Requisition & Approval -> Purchase Order -> Goods Receipt -> BOM Work Order & Production -> Dispatch -> Invoice & Balanced General Ledger).
 
-> **Build Status:** Phase 4 complete (`sales` customers, orders, price snapshots, state machine, deterministic multi-SKU locking, race-safe `Idempotency-Key`, object-level IDOR controls, and `create_initial_admin` bootstrap command).
+> **Build Status:** Phase 5 complete (`procurement` suppliers, requisitions with separation of duties & shortage proposals, POs with cost snapshots, partial & idempotent goods receipts, `seed_demo_data`, and concurrent approval tests).
 
 ## Tech Stack
 

@@ -556,6 +556,506 @@ paths:
               schema:
                 $ref: '#/components/schemas/Warehouse'
           description: ''
+  /api/v1/procurement/purchase-orders/:
+    get:
+      operationId: procurement_purchase_orders_list
+      description: List or create purchase orders.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseOrderList'
+          description: ''
+    post:
+      operationId: procurement_purchase_orders_create
+      description: List or create purchase orders.
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+  /api/v1/procurement/purchase-orders/{id}/:
+    get:
+      operationId: procurement_purchase_orders_retrieve
+      description: Retrieve a single purchase order within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+  /api/v1/procurement/purchase-orders/{id}/cancel/:
+    post:
+      operationId: procurement_purchase_orders_cancel_create
+      description: Cancel a draft or unreceived issued purchase order.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCancel'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCancel'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseOrderCancel'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+  /api/v1/procurement/purchase-orders/{id}/issue/:
+    post:
+      operationId: procurement_purchase_orders_issue_create
+      description: Issue a draft purchase order (enforces separation of duties).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+  /api/v1/procurement/purchase-orders/{id}/receive/:
+    post:
+      operationId: procurement_purchase_orders_receive_create
+      description: Record a partial or full goods receipt (warehouse, manager, or
+        admin).
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Unique key preventing duplicate receipt application on retries.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GoodsReceiptCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoodsReceipt'
+          description: ''
+  /api/v1/procurement/receipts/:
+    get:
+      operationId: procurement_receipts_list
+      description: List goods receipts within the caller's company scope.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGoodsReceiptList'
+          description: ''
+  /api/v1/procurement/requisitions/:
+    get:
+      operationId: procurement_requisitions_list
+      description: List or create purchase requisitions.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPurchaseRequisitionList'
+          description: ''
+    post:
+      operationId: procurement_requisitions_create
+      description: List or create purchase requisitions.
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequisitionCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequisitionCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequisitionCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequisition'
+          description: ''
+  /api/v1/procurement/requisitions/{id}/:
+    get:
+      operationId: procurement_requisitions_retrieve
+      description: Retrieve a single purchase requisition within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequisition'
+          description: ''
+  /api/v1/procurement/requisitions/{id}/approve/:
+    post:
+      operationId: procurement_requisitions_approve_create
+      description: Approve a submitted requisition (enforces separation of duties).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequisition'
+          description: ''
+  /api/v1/procurement/requisitions/{id}/convert/:
+    post:
+      operationId: procurement_requisitions_convert_create
+      description: Convert an approved requisition into a draft purchase order.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequisitionConvert'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequisitionConvert'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequisitionConvert'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrder'
+          description: ''
+  /api/v1/procurement/requisitions/{id}/reject/:
+    post:
+      operationId: procurement_requisitions_reject_create
+      description: Reject a submitted requisition (enforces separation of duties).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequisitionReject'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RequisitionReject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RequisitionReject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequisition'
+          description: ''
+  /api/v1/procurement/requisitions/{id}/submit/:
+    post:
+      operationId: procurement_requisitions_submit_create
+      description: Submit a draft requisition for approval.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseRequisition'
+          description: ''
+  /api/v1/procurement/requisitions/propose-shortage/:
+    post:
+      operationId: procurement_requisitions_propose_shortage_create
+      description: Compute material shortages (needed minus available) and optionally
+        create a draft PR.
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShortageProposalRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShortageProposalRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShortageProposalRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShortageProposalResponse'
+          description: ''
+  /api/v1/procurement/suppliers/:
+    get:
+      operationId: procurement_suppliers_list
+      description: List or create suppliers within the caller's company.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSupplierList'
+          description: ''
+    post:
+      operationId: procurement_suppliers_create
+      description: List or create suppliers within the caller's company.
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SupplierCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SupplierCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SupplierCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+  /api/v1/procurement/suppliers/{id}/:
+    get:
+      operationId: procurement_suppliers_retrieve
+      description: Retrieve or update a supplier within the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
+    patch:
+      operationId: procurement_suppliers_partial_update
+      description: Retrieve or update a supplier within the caller's company.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - procurement
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierUpdate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSupplierUpdate'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Supplier'
+          description: ''
   /api/v1/sales/customers/:
     get:
       operationId: sales_customers_list
@@ -979,6 +1479,141 @@ components:
       required:
       - code
       - name
+    GoodsReceipt:
+      type: object
+      description: Output representation of an idempotent goods receipt.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        receipt_number:
+          type: string
+          readOnly: true
+        purchase_order:
+          type: string
+          format: uuid
+          readOnly: true
+        po_number:
+          type: string
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        received_by:
+          type: string
+          format: uuid
+          readOnly: true
+        received_by_username:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptLine'
+          readOnly: true
+      required:
+      - company_code
+      - created_at
+      - id
+      - lines
+      - notes
+      - po_number
+      - purchase_order
+      - receipt_number
+      - received_by
+      - received_by_username
+      - warehouse
+      - warehouse_code
+    GoodsReceiptCreate:
+      type: object
+      description: Input validation for recording a partial or full goods receipt.
+      properties:
+        receipt_number:
+          type: string
+          maxLength: 64
+          minLength: 2
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceiptLineInput'
+      required:
+      - lines
+    GoodsReceiptLine:
+      type: object
+      description: Output representation of a goods receipt line.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        po_line:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        quantity_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_cost_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        inventory_transaction_id:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+      required:
+      - id
+      - inventory_transaction_id
+      - po_line
+      - product
+      - product_sku
+      - quantity_received
+      - unit_cost_snapshot
+    GoodsReceiptLineInput:
+      type: object
+      description: Input line for receiving goods against a PO line.
+      properties:
+        po_line_id:
+          type: string
+          format: uuid
+        quantity_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+      required:
+      - po_line_id
+      - quantity_received
     InventoryTransaction:
       type: object
       description: Immutable inventory ledger entry representation.
@@ -1142,6 +1777,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Customer'
+    PaginatedGoodsReceiptList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GoodsReceipt'
     PaginatedInventoryTransactionList:
       type: object
       required:
@@ -1188,6 +1846,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    PaginatedPurchaseOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrder'
+    PaginatedPurchaseRequisitionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequisition'
     PaginatedSalesOrderList:
       type: object
       required:
@@ -1234,6 +1938,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StockBalance'
+    PaginatedSupplierList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Supplier'
     PaginatedUserPublicList:
       type: object
       required:
@@ -1322,6 +2049,29 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        is_active:
+          type: boolean
+    PatchedSupplierUpdate:
+      type: object
+      description: Input validation for supplier updates.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+        email:
+          oneOf:
+          - type: string
+            format: email
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          maxLength: 32
+        payment_terms_days:
+          type: integer
+          maximum: 365
+          minimum: 0
         is_active:
           type: boolean
     PatchedUserUpdate:
@@ -1455,6 +2205,459 @@ components:
         * `raw_material` - Raw Material
         * `component` - Component
         * `finished_good` - Finished Good
+    PurchaseOrder:
+      type: object
+      description: Output representation of a purchase order.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        po_number:
+          type: string
+          readOnly: true
+        supplier:
+          type: string
+          format: uuid
+          readOnly: true
+        supplier_code:
+          type: string
+          readOnly: true
+        supplier_name:
+          type: string
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        requisition:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseOrderStatusEnum'
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        subtotal_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_by_username:
+          type: string
+          readOnly: true
+        issued_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        issued_by_username:
+          type: string
+          readOnly: true
+        issued_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLine'
+          readOnly: true
+      required:
+      - cancelled_at
+      - company_code
+      - created_at
+      - created_by
+      - created_by_username
+      - currency
+      - id
+      - issued_at
+      - issued_by
+      - issued_by_username
+      - lines
+      - notes
+      - po_number
+      - requisition
+      - status
+      - subtotal_amount
+      - supplier
+      - supplier_code
+      - supplier_name
+      - tax_amount
+      - total_amount
+      - updated_at
+      - warehouse
+      - warehouse_code
+    PurchaseOrderCancel:
+      type: object
+      description: Optional cancellation reason.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    PurchaseOrderCreate:
+      type: object
+      description: Input validation for creating a purchase order.
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseOrderLineInput'
+      required:
+      - lines
+      - supplier_id
+      - warehouse_id
+    PurchaseOrderLine:
+      type: object
+      description: Output representation of a PO line with snapshotted cost and currency.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        quantity_ordered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_received:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_remaining:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_cost_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - currency
+      - id
+      - line_total
+      - product
+      - product_name
+      - product_sku
+      - quantity_ordered
+      - quantity_received
+      - quantity_remaining
+      - unit_cost_snapshot
+    PurchaseOrderLineInput:
+      type: object
+      description: Input line for creating a purchase order.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity_ordered:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+      required:
+      - product_id
+      - quantity_ordered
+    PurchaseOrderStatusEnum:
+      enum:
+      - draft
+      - issued
+      - partially_received
+      - received
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `issued` - Issued
+        * `partially_received` - Partially Received
+        * `received` - Received
+        * `cancelled` - Cancelled
+    PurchaseRequisition:
+      type: object
+      description: Output representation of a purchase requisition.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        requisition_number:
+          type: string
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseRequisitionStatusEnum'
+          readOnly: true
+        reason:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        source_reference_type:
+          type: string
+          readOnly: true
+        source_reference_id:
+          type: string
+          readOnly: true
+        requested_by:
+          type: string
+          format: uuid
+          readOnly: true
+        requested_by_username:
+          type: string
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reviewed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reviewed_by_username:
+          type: string
+          readOnly: true
+        reviewed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        rejection_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PurchaseRequisitionLine'
+          readOnly: true
+      required:
+      - company_code
+      - created_at
+      - id
+      - lines
+      - notes
+      - reason
+      - rejection_reason
+      - requested_by
+      - requested_by_username
+      - requisition_number
+      - reviewed_at
+      - reviewed_by
+      - reviewed_by_username
+      - source_reference_id
+      - source_reference_type
+      - status
+      - submitted_at
+      - updated_at
+      - warehouse
+      - warehouse_code
+    PurchaseRequisitionCreate:
+      type: object
+      description: Input validation for creating a purchase requisition.
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 255
+          minLength: 2
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequisitionLineInput'
+      required:
+      - lines
+      - reason
+      - warehouse_id
+    PurchaseRequisitionLine:
+      type: object
+      description: Output representation of a requisition line.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        estimated_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+      required:
+      - estimated_unit_cost
+      - id
+      - product
+      - product_name
+      - product_sku
+      - quantity
+    PurchaseRequisitionStatusEnum:
+      enum:
+      - draft
+      - submitted
+      - approved
+      - rejected
+      - converted
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `submitted` - Submitted
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `converted` - Converted
+    RequisitionConvert:
+      type: object
+      description: Convert an approved requisition into a draft PO for a supplier.
+      properties:
+        supplier_id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - supplier_id
+    RequisitionLineInput:
+      type: object
+      description: Input line for creating a purchase requisition.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+      required:
+      - product_id
+      - quantity
+    RequisitionReject:
+      type: object
+      description: Rejection reason input.
+      properties:
+        reason:
+          type: string
+          maxLength: 255
+          minLength: 3
+      required:
+      - reason
     RoleEnum:
       enum:
       - sales
@@ -1507,7 +2710,7 @@ components:
           readOnly: true
         status:
           allOf:
-          - $ref: '#/components/schemas/StatusEnum'
+          - $ref: '#/components/schemas/SalesOrderStatusEnum'
           readOnly: true
         currency:
           type: string
@@ -1680,7 +2883,7 @@ components:
       required:
       - product_id
       - quantity
-    StatusEnum:
+    SalesOrderStatusEnum:
       enum:
       - draft
       - reserved
@@ -1692,6 +2895,58 @@ components:
         * `reserved` - Reserved
         * `dispatched` - Dispatched
         * `cancelled` - Cancelled
+    ShortageProposalRequest:
+      type: object
+      description: Input payload for proposing a requisition from material shortages.
+      properties:
+        warehouse_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 255
+          minLength: 2
+        auto_create_draft:
+          type: boolean
+          default: true
+        requirements:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShortageRequirement'
+      required:
+      - reason
+      - requirements
+      - warehouse_id
+    ShortageProposalResponse:
+      type: object
+      description: Output of shortage requisition proposal.
+      properties:
+        shortages:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        requisition:
+          allOf:
+          - $ref: '#/components/schemas/PurchaseRequisition'
+          nullable: true
+      required:
+      - requisition
+      - shortages
+    ShortageRequirement:
+      type: object
+      description: Input line for shortage requisition proposal.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        needed_quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+      required:
+      - needed_quantity
+      - product_id
     StockAdjustment:
       type: object
       description: Input validation for cycle-count / shrinkage adjustment.
@@ -1811,6 +3066,87 @@ components:
       - product_id
       - quantity
       - warehouse_id
+    Supplier:
+      type: object
+      description: Supplier output representation.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        phone:
+          type: string
+          readOnly: true
+        payment_terms_days:
+          type: integer
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - code
+      - company_code
+      - created_at
+      - email
+      - id
+      - is_active
+      - name
+      - payment_terms_days
+      - phone
+      - updated_at
+    SupplierCreate:
+      type: object
+      description: Input validation for supplier creation.
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          minLength: 2
+        name:
+          type: string
+          maxLength: 200
+          minLength: 2
+        email:
+          oneOf:
+          - type: string
+            format: email
+            default: ''
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          default: ''
+          maxLength: 32
+        payment_terms_days:
+          type: integer
+          maximum: 365
+          minimum: 0
+          default: 30
+      required:
+      - code
+      - name
     TransactionTypeEnum:
       enum:
       - receipt
