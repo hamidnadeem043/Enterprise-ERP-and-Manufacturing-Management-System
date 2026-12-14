@@ -2,8 +2,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 import threading
+import time
+from unittest.mock import patch
 
-from django.db import connection, connections
+from django.db import OperationalError, connection, connections
 import pytest
 
 from apps.accounts.models import User
@@ -12,6 +14,7 @@ from apps.inventory.models import ProductType, StockBalance
 from apps.inventory.selectors import derive_stock_from_ledger
 from apps.inventory.services import (
     InsufficientStockError,
+    _lock_stock_balance,
     create_product,
     create_warehouse,
     record_stock_receipt,
@@ -225,3 +228,70 @@ def test_parallel_orders_competing_for_limited_stock_are_all_or_nothing():
     )
     assert derived_a["quantity_reserved"] == Decimal("9.0000")
     assert derived_b["quantity_reserved"] == Decimal("15.0000")
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_opposite_order_multi_item_orders_deadlock_if_lock_ordering_removed():
+    """Prove removing deterministic sorted lock ordering triggers a real PostgreSQL deadlock."""
+    assert connection.vendor == "postgresql"
+    sales_user, wh, prod_a, prod_b, customer = _seed_sales_concurrency_data(
+        qty_a=Decimal("50.0000"),
+        qty_b=Decimal("50.0000"),
+    )
+    connections.close_all()
+
+    barrier = threading.Barrier(2)
+
+    def unsorted_lock_in_request_order(*, company_code: str, items):
+        # Intentionally lock in caller's unsorted request order and pause after first lock
+        # so opposite-order transactions collide in an AB-BA lock cycle.
+        locked = {}
+        for idx, (product, warehouse) in enumerate(items):
+            key = (str(product.id), str(warehouse.id))
+            locked[key] = _lock_stock_balance(
+                company_code=company_code,
+                product=product,
+                warehouse=warehouse,
+            )
+            if idx == 0:
+                time.sleep(0.2)
+        return locked
+
+    def place_opposite_order(idx: int) -> str:
+        connections.close_all()
+        items = (
+            [
+                {"product_id": prod_a.id, "quantity": Decimal("1.0000")},
+                {"product_id": prod_b.id, "quantity": Decimal("1.0000")},
+            ]
+            if idx == 0
+            else [
+                {"product_id": prod_b.id, "quantity": Decimal("1.0000")},
+                {"product_id": prod_a.id, "quantity": Decimal("1.0000")},
+            ]
+        )
+        try:
+            barrier.wait(timeout=10)
+            create_sales_order(
+                actor=sales_user,
+                customer_id=customer.id,
+                warehouse_id=wh.id,
+                lines=items,
+                idempotency_key=f"unsorted-deadlock-{idx}",
+                auto_reserve=True,
+            )
+            return "ok"
+        except OperationalError as exc:
+            return f"deadlock:{exc}"
+        finally:
+            connections.close_all()
+
+    with patch(
+        "apps.inventory.services._lock_stock_balances_for_items",
+        side_effect=unsorted_lock_in_request_order,
+    ):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(place_opposite_order, range(2)))
+
+    assert any("deadlock" in r.lower() for r in results), f"Expected deadlock, got: {results}"
