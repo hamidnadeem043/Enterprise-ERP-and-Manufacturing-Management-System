@@ -52,7 +52,7 @@ try {
             docker compose exec backend python manage.py migrate
         }
         "seed" {
-            Write-Host "Synthetic seed command will be populated as domain modules land (Phases 2-7)."
+            docker compose exec backend python manage.py seed_demo_data
         }
         "test" {
             $py = Get-BackendPython

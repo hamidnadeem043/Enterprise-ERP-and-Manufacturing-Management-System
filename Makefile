@@ -19,7 +19,7 @@ migrate:
 	$(COMPOSE) exec backend python manage.py migrate
 
 seed:
-	@echo "Synthetic seed command will be populated as domain modules land (Phases 2-7)."
+	$(COMPOSE) exec backend python manage.py seed_demo_data
 
 test:
 	cd backend && pytest
