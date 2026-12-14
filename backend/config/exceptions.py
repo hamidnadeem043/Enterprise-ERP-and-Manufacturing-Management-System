@@ -69,6 +69,9 @@ def custom_exception_handler(exc: Exception, context: dict):
         details = None
         if isinstance(response.data, dict) and "detail" in response.data:
             message = str(response.data["detail"])
+        elif isinstance(response.data, dict) and "message" in response.data:
+            message = str(response.data["message"])
+            details = response.data
         else:
             details = response.data
             if response.status_code == status.HTTP_400_BAD_REQUEST:

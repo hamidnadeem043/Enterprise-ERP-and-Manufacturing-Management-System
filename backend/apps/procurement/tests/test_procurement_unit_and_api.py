@@ -225,6 +225,20 @@ def test_requisition_to_po_to_partial_and_full_receipt_with_sod_and_audit(proc_s
         "10.0000"
     )
 
+    # Same Idempotency-Key with a different payload must return 409 Conflict.
+    gr1_conflict = wh_client.post(
+        f"/api/v1/procurement/purchase-orders/{po_id}/receive/",
+        {
+            "receipt_number": "GR-2026-001",
+            "notes": "Tampered quantity",
+            "lines": [{"po_line_id": po_lines["OAK-PLANK-8FT"], "quantity_received": "2.0000"}],
+        },
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="gr-key-1",
+    )
+    assert gr1_conflict.status_code == 409
+    assert gr1_conflict.json()["error"]["code"] == "duplicate_receipt"
+
     # Duplicate receipt_number with a NEW Idempotency-Key returns 409 Conflict.
     dup_num = wh_client.post(
         f"/api/v1/procurement/purchase-orders/{po_id}/receive/",
@@ -419,3 +433,55 @@ def test_procurement_cross_company_idor_blocked(proc_setup):
     client.force_authenticate(user=other_admin)
     assert client.get(f"/api/v1/procurement/suppliers/{supplier.id}/").status_code == 404
     assert client.get(f"/api/v1/procurement/suppliers/{other_sup.id}/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_admin_role_also_blocked_by_separation_of_duties(proc_setup):
+    admin = proc_setup["users"][UserRole.ADMIN]
+    wh = proc_setup["warehouse"]
+    oak = proc_setup["oak"]
+    supplier = proc_setup["supplier"]
+
+    admin_client = APIClient()
+    admin_client.force_authenticate(user=admin)
+
+    req_resp = admin_client.post(
+        "/api/v1/procurement/requisitions/",
+        {
+            "warehouse_id": str(wh.id),
+            "reason": "Admin self-approval test",
+            "lines": [{"product_id": str(oak.id), "quantity": "3.0000"}],
+        },
+        format="json",
+    )
+    assert req_resp.status_code == 201
+    req_id = req_resp.json()["id"]
+    admin_client.post(f"/api/v1/procurement/requisitions/{req_id}/submit/")
+
+    self_approve = admin_client.post(f"/api/v1/procurement/requisitions/{req_id}/approve/")
+    assert self_approve.status_code == 403
+    assert self_approve.json()["error"]["code"] == "separation_of_duties_violation"
+
+    self_reject = admin_client.post(
+        f"/api/v1/procurement/requisitions/{req_id}/reject/",
+        {"reason": "Self reject attempt"},
+        format="json",
+    )
+    assert self_reject.status_code == 403
+    assert self_reject.json()["error"]["code"] == "separation_of_duties_violation"
+
+    po_resp = admin_client.post(
+        "/api/v1/procurement/purchase-orders/",
+        {
+            "supplier_id": str(supplier.id),
+            "warehouse_id": str(wh.id),
+            "lines": [{"product_id": str(oak.id), "quantity_ordered": "3.0000"}],
+        },
+        format="json",
+    )
+    assert po_resp.status_code == 201
+    po_id = po_resp.json()["id"]
+
+    self_issue = admin_client.post(f"/api/v1/procurement/purchase-orders/{po_id}/issue/")
+    assert self_issue.status_code == 403
+    assert self_issue.json()["error"]["code"] == "separation_of_duties_violation"
