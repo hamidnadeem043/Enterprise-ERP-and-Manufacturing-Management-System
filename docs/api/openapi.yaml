@@ -556,6 +556,349 @@ paths:
               schema:
                 $ref: '#/components/schemas/Warehouse'
           description: ''
+  /api/v1/manufacturing/boms/:
+    get:
+      operationId: manufacturing_boms_list
+      description: List BOMs or create a new versioned BOM (cycle-checked).
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedBillOfMaterialsList'
+          description: ''
+    post:
+      operationId: manufacturing_boms_create
+      description: List BOMs or create a new versioned BOM (cycle-checked).
+      tags:
+      - manufacturing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillOfMaterialsCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillOfMaterialsCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillOfMaterialsCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillOfMaterials'
+          description: ''
+  /api/v1/manufacturing/boms/{id}/:
+    get:
+      operationId: manufacturing_boms_retrieve
+      description: Retrieve a BOM version within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillOfMaterials'
+          description: ''
+  /api/v1/manufacturing/boms/{id}/activate/:
+    post:
+      operationId: manufacturing_boms_activate_create
+      description: Activate a specific BOM version for its target product.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillOfMaterials'
+          description: ''
+  /api/v1/manufacturing/boms/{id}/explode/:
+    get:
+      operationId: manufacturing_boms_explode_retrieve
+      description: Explode a BOM recursively to total leaf raw-material requirements.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: quantity
+        schema:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          default: '1.0000'
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BOMExplodeResponse'
+          description: ''
+  /api/v1/manufacturing/production-records/:
+    get:
+      operationId: manufacturing_production_records_list
+      description: List production output records within company scope.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedProductionRecordList'
+          description: ''
+  /api/v1/manufacturing/work-orders/:
+    get:
+      operationId: manufacturing_work_orders_list
+      description: List work orders or create a planned work order from a BOM.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWorkOrderList'
+          description: ''
+    post:
+      operationId: manufacturing_work_orders_create
+      description: List work orders or create a planned work order from a BOM.
+      tags:
+      - manufacturing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkOrderCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkOrderCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkOrderCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrder'
+          description: ''
+  /api/v1/manufacturing/work-orders/{id}/:
+    get:
+      operationId: manufacturing_work_orders_retrieve
+      description: Retrieve a single work order within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrder'
+          description: ''
+  /api/v1/manufacturing/work-orders/{id}/cancel/:
+    post:
+      operationId: manufacturing_work_orders_cancel_create
+      description: Cancel a planned or released work order and release component reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkOrderCancel'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkOrderCancel'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkOrderCancel'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrder'
+          description: ''
+  /api/v1/manufacturing/work-orders/{id}/complete/:
+    post:
+      operationId: manufacturing_work_orders_complete_create
+      description: Complete an in-progress or released work order and release unused
+        reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrder'
+          description: ''
+  /api/v1/manufacturing/work-orders/{id}/produce/:
+    post:
+      operationId: manufacturing_work_orders_produce_create
+      description: Idempotently record partial or full production for a released/in-progress
+        work order.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Unique key preventing duplicate production recording on retries.
+        required: true
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordProduction'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RecordProduction'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RecordProduction'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionRecord'
+          description: ''
+  /api/v1/manufacturing/work-orders/{id}/release/:
+    post:
+      operationId: manufacturing_work_orders_release_create
+      description: Release a planned work order by reserving all required BOM components.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - manufacturing
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkOrderRelease'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WorkOrderRelease'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WorkOrderRelease'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrder'
+          description: ''
   /api/v1/procurement/purchase-orders/:
     get:
       operationId: procurement_purchase_orders_list
@@ -1375,6 +1718,166 @@ components:
       - target_id
       - target_type
       - trace_id
+    BOMExplodeResponse:
+      type: object
+      description: Exploded multi-level raw-material requirements.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        product_sku:
+          type: string
+        bom_version:
+          type: integer
+        quantity:
+          type: string
+        estimated_total_cost:
+          type: string
+        raw_materials:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - bom_version
+      - estimated_total_cost
+      - product_id
+      - product_sku
+      - quantity
+      - raw_materials
+    BOMLine:
+      type: object
+      description: Output serializer for a BOM component line.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        component:
+          type: string
+          format: uuid
+          readOnly: true
+        component_sku:
+          type: string
+          readOnly: true
+        component_name:
+          type: string
+          readOnly: true
+        component_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_per_unit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+      required:
+      - component
+      - component_name
+      - component_sku
+      - component_unit_cost
+      - id
+      - quantity_per_unit
+    BOMLineInput:
+      type: object
+      description: Input component line for creating a BOM.
+      properties:
+        component_id:
+          type: string
+          format: uuid
+        quantity_per_unit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+      required:
+      - component_id
+      - quantity_per_unit
+    BillOfMaterials:
+      type: object
+      description: Output serializer for a versioned BOM.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        version:
+          type: integer
+          readOnly: true
+          default: 1
+        is_active:
+          type: boolean
+          readOnly: true
+          default: true
+        notes:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BOMLine'
+          readOnly: true
+      required:
+      - company_code
+      - created_at
+      - created_by
+      - id
+      - is_active
+      - lines
+      - notes
+      - product
+      - product_name
+      - product_sku
+      - updated_at
+      - version
+    BillOfMaterialsCreate:
+      type: object
+      description: Input validation for creating a BOM version.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        activate:
+          type: boolean
+          default: true
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/BOMLineInput'
+      required:
+      - lines
+      - product_id
     ChangePassword:
       type: object
       description: Self-service password change payload.
@@ -1754,6 +2257,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AuditLog'
+    PaginatedBillOfMaterialsList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BillOfMaterials'
     PaginatedCustomerList:
       type: object
       required:
@@ -1846,6 +2372,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Product'
+    PaginatedProductionRecordList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductionRecord'
     PaginatedPurchaseOrderList:
       type: object
       required:
@@ -2007,6 +2556,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Warehouse'
+    PaginatedWorkOrderList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkOrder'
     PatchedCustomerUpdate:
       type: object
       description: Input validation for updating a customer.
@@ -2205,6 +2777,65 @@ components:
         * `raw_material` - Raw Material
         * `component` - Component
         * `finished_good` - Finished Good
+    ProductionRecord:
+      type: object
+      description: Output serializer for a production run.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+        work_order:
+          type: string
+          format: uuid
+          readOnly: true
+        work_order_number:
+          type: string
+          readOnly: true
+        quantity_produced:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        consumed_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_cost_computed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        recorded_by:
+          type: string
+          format: uuid
+          readOnly: true
+        recorded_by_username:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - company_code
+      - consumed_cost
+      - created_at
+      - id
+      - notes
+      - quantity_produced
+      - recorded_by
+      - recorded_by_username
+      - unit_cost_computed
+      - work_order
+      - work_order_number
     PurchaseOrder:
       type: object
       description: Output representation of a purchase order.
@@ -2621,6 +3252,20 @@ components:
         * `approved` - Approved
         * `rejected` - Rejected
         * `converted` - Converted
+    RecordProduction:
+      type: object
+      description: Input validation for recording partial or full production.
+      properties:
+        quantity_produced:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - quantity_produced
     RequisitionConvert:
       type: object
       description: Convert an approved requisition into a draft PO for a supplier.
@@ -3303,6 +3948,271 @@ components:
       required:
       - code
       - name
+    WorkOrder:
+      type: object
+      description: Output serializer for a manufacturing work order.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        work_order_number:
+          type: string
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        bom:
+          type: string
+          format: uuid
+          readOnly: true
+        bom_version:
+          type: integer
+          readOnly: true
+        warehouse:
+          type: string
+          format: uuid
+          readOnly: true
+        warehouse_code:
+          type: string
+          readOnly: true
+        sales_order:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/WorkOrderStatusEnum'
+          readOnly: true
+        quantity_planned:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_produced:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_remaining:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        estimated_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        actual_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        total_consumed_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        released_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkOrderComponent'
+          readOnly: true
+      required:
+      - actual_unit_cost
+      - bom
+      - bom_version
+      - cancelled_at
+      - company_code
+      - completed_at
+      - components
+      - created_at
+      - created_by
+      - currency
+      - estimated_unit_cost
+      - id
+      - notes
+      - product
+      - product_name
+      - product_sku
+      - quantity_planned
+      - quantity_produced
+      - quantity_remaining
+      - released_at
+      - sales_order
+      - started_at
+      - status
+      - total_consumed_cost
+      - updated_at
+      - warehouse
+      - warehouse_code
+      - work_order_number
+    WorkOrderCancel:
+      type: object
+      description: Optional cancellation reason.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+    WorkOrderComponent:
+      type: object
+      description: Output serializer for snapshotted work order components.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        component:
+          type: string
+          format: uuid
+          readOnly: true
+        component_sku:
+          type: string
+          readOnly: true
+        component_name:
+          type: string
+          readOnly: true
+        quantity_per_unit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_required:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_reserved:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        quantity_consumed:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_cost_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+      required:
+      - component
+      - component_name
+      - component_sku
+      - currency
+      - id
+      - quantity_consumed
+      - quantity_per_unit
+      - quantity_required
+      - quantity_reserved
+      - unit_cost_snapshot
+    WorkOrderCreate:
+      type: object
+      description: Input validation for creating a work order.
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        warehouse_id:
+          type: string
+          format: uuid
+        bom_id:
+          type: string
+          format: uuid
+        sales_order_id:
+          type: string
+          format: uuid
+        quantity_planned:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - product_id
+      - quantity_planned
+      - warehouse_id
+    WorkOrderRelease:
+      type: object
+      description: Optional flag to auto-create a draft purchase requisition when
+        stock is short.
+      properties:
+        create_shortage_requisition:
+          type: boolean
+          default: false
+    WorkOrderStatusEnum:
+      enum:
+      - planned
+      - released
+      - in_progress
+      - completed
+      - cancelled
+      type: string
+      description: |-
+        * `planned` - Planned
+        * `released` - Released
+        * `in_progress` - In Progress
+        * `completed` - Completed
+        * `cancelled` - Cancelled
   securitySchemes:
     jwtAuth:
       type: http

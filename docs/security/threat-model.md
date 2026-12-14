@@ -35,5 +35,10 @@ This living threat model is mapped to OWASP Top 10 and updated with each build p
 - **Approval Race & Duplicate Goods Receipt (Tampering):** Concurrent requisition approvals serialize on `PurchaseRequisition.objects.select_for_update()`; `GoodsReceipt` enforces unique `receipt_number` and `Idempotency-Key` + SHA-256 request hash per `(company_code, purchase_order)` alongside `quantity_received <= quantity_ordered` DB constraint (`OverReceiptError` 409).
 - **Least-Privilege Separation of Warehouse vs. Procurement (Elevation of Privilege):** Only `warehouse`, `manager`, and `admin` can record `/receive/` receipts; `procurement` cannot self-receive physical inventory, and `sales`/`production` cannot mutate procurement records.
 
+## Phase 6 Controls (Manufacturing, BOMs & Work Orders)
+- **Infinite Recursion / BOM Cycle DoS (Denial of Service):** `create_bom` and `activate_bom` execute DFS cycle detection (`_assert_no_bom_cycle`) and `explode_bom_requirements` enforces a recursion path guard, rejecting direct and indirect BOM loops with `400 bom_cycle_detected`.
+- **Work Order Over-Reserve / Over-Production / Duplicate Output (Tampering):** Component reservations use deterministic sorted `SELECT ... FOR UPDATE` (`reserve_stock_batch`); `WorkOrder` enforces `quantity_produced <= quantity_planned` in both services (`OverProductionError` `409`) and DB constraint (`mfg_wo_never_over_produce`); `ProductionRecord` enforces per-work-order `Idempotency-Key` + SHA-256 request hash (`409` on payload mismatch).
+- **Cost & RBAC Integrity (Elevation / Tampering):** Component `unit_cost` is snapshotted server-side onto `WorkOrderComponent`; only `production`, `manager`, and `admin` may mutate BOMs/work orders (`warehouse`, `procurement`, `finance` read-only; `sales` denied `403`; cross-company `404`).
+
 ## Open Items for Upcoming Phases
-- Phase 6–7: Document BOM cost tampering and general ledger imbalance threats.
+- Phase 7: Document general ledger imbalance threats and invoice/journal double-posting protections.
