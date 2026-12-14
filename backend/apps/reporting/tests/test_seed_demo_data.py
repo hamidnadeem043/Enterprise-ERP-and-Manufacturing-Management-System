@@ -8,6 +8,7 @@ import pytest
 from apps.accounts.models import User
 from apps.accounts.roles import UserRole
 from apps.inventory.models import Product, StockBalance, Warehouse
+from apps.manufacturing.models import BillOfMaterials
 from apps.procurement.models import Supplier
 from apps.sales.models import Customer
 
@@ -34,6 +35,7 @@ def test_seed_demo_data_is_idempotent_across_repeated_runs():
     assert Product.objects.count() == 6
     assert Supplier.objects.count() == 3
     assert Customer.objects.count() == 2
+    assert BillOfMaterials.objects.filter(is_active=True).count() == 2
 
     oak_plank = Product.objects.get(sku="OAK-PLANK-8FT")
     wh = Warehouse.objects.get(code="WH-MAIN")
@@ -46,5 +48,6 @@ def test_seed_demo_data_is_idempotent_across_repeated_runs():
     assert Product.objects.count() == 6
     assert Supplier.objects.count() == 3
     assert Customer.objects.count() == 2
+    assert BillOfMaterials.objects.count() == 2
     assert StockBalance.objects.get(product=oak_plank, warehouse=wh).quantity_on_hand == bal_before
     assert User.objects.filter(role=UserRole.ADMIN).count() == 1

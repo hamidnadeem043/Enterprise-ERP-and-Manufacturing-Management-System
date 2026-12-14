@@ -9,6 +9,8 @@ from apps.accounts.roles import UserRole
 from apps.inventory.models import ProductType
 from apps.inventory.selectors import list_products, list_stock_balances, list_warehouses
 from apps.inventory.services import create_product, create_warehouse, record_stock_receipt
+from apps.manufacturing.selectors import list_boms
+from apps.manufacturing.services import create_bom
 from apps.procurement.selectors import list_suppliers
 from apps.procurement.services import create_supplier
 from apps.sales.selectors import list_customers
@@ -124,6 +126,28 @@ SEED_CUSTOMERS = [
     },
 ]
 
+SEED_BOMS = [
+    {
+        "product_sku": "OAK-DINING-CHAIR",
+        "notes": "Standard Solid Oak Dining Chair BOM",
+        "lines": [
+            {"component_sku": "OAK-PLANK-8FT", "quantity_per_unit": Decimal("2.0000")},
+            {"component_sku": "BRASS-SCREW-BOX100", "quantity_per_unit": Decimal("1.0000")},
+            {"component_sku": "MATTE-LACQUER-GAL", "quantity_per_unit": Decimal("0.2500")},
+        ],
+    },
+    {
+        "product_sku": "OAK-DINING-TABLE",
+        "notes": "Standard 6-Seat White Oak Dining Table BOM",
+        "lines": [
+            {"component_sku": "OAK-PLANK-8FT", "quantity_per_unit": Decimal("6.0000")},
+            {"component_sku": "WALNUT-VENEER-4X8", "quantity_per_unit": Decimal("2.0000")},
+            {"component_sku": "BRASS-SCREW-BOX100", "quantity_per_unit": Decimal("2.0000")},
+            {"component_sku": "MATTE-LACQUER-GAL", "quantity_per_unit": Decimal("0.5000")},
+        ],
+    },
+]
+
 
 class Command(BaseCommand):
     """Seed deterministic synthetic furniture-factory data safely and idempotently."""
@@ -231,10 +255,33 @@ class Command(BaseCommand):
                     create_customer(actor=actor, **cust)
                     created_customers += 1
 
+            products_by_sku = {
+                p.sku: p for p in list_products(company_code=actor.company_code)
+            }
+            created_boms = 0
+            for bom_spec in SEED_BOMS:
+                target_prod = products_by_sku[bom_spec["product_sku"]]
+                if not list_boms(
+                    company_code=actor.company_code, product_id=target_prod.id
+                ).exists():
+                    create_bom(
+                        actor=actor,
+                        product_id=target_prod.id,
+                        notes=bom_spec["notes"],
+                        lines=[
+                            {
+                                "component_id": products_by_sku[line["component_sku"]].id,
+                                "quantity_per_unit": line["quantity_per_unit"],
+                            }
+                            for line in bom_spec["lines"]
+                        ],
+                    )
+                    created_boms += 1
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Demo seed complete (warehouse={warehouse.code}, new_products={created_products}, "
                 f"opening_receipts={seeded_receipts}, new_suppliers={created_suppliers}, "
-                f"new_customers={created_customers})."
+                f"new_customers={created_customers}, new_boms={created_boms})."
             )
         )
