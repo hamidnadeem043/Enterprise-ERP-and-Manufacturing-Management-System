@@ -139,6 +139,8 @@ class StockBalanceSerializer(serializers.ModelSerializer):
             "quantity_on_hand",
             "quantity_reserved",
             "quantity_available",
+            "average_unit_cost",
+            "inventory_value",
             "updated_at",
         ]
         read_only_fields = fields
@@ -163,6 +165,7 @@ class InventoryTransactionSerializer(serializers.ModelSerializer):
             "quantity_delta",
             "reserved_delta",
             "unit_cost",
+            "total_cost",
             "currency",
             "reference_type",
             "reference_id",

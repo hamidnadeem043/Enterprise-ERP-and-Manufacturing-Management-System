@@ -168,6 +168,16 @@ class StockBalance(models.Model):
         decimal_places=4,
         default=Decimal("0.0000"),
     )
+    average_unit_cost = models.DecimalField(
+        max_digits=14,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+    )
+    inventory_value = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal("0.00"),
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -188,6 +198,14 @@ class StockBalance(models.Model):
             models.CheckConstraint(
                 condition=Q(quantity_on_hand__gte=F("quantity_reserved")),
                 name="inventory_stock_available_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(average_unit_cost__gte=0),
+                name="inventory_stock_avg_cost_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(inventory_value__gte=0),
+                name="inventory_stock_value_non_negative",
             ),
         ]
 
@@ -234,6 +252,11 @@ class InventoryTransaction(models.Model):
         max_digits=14,
         decimal_places=4,
         default=Decimal("0.0000"),
+    )
+    total_cost = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=Decimal("0.00"),
     )
     currency = models.CharField(max_length=3, default="USD")
     reference_type = models.CharField(max_length=64, blank=True, default="")

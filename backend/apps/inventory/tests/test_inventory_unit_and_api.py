@@ -372,3 +372,57 @@ def test_product_update_duplicates_inactive_guards_and_reorder_selector(
     wh.save(update_fields=["is_active"])
     with pytest.raises(InvalidInventoryOperationError):
         record_stock_receipt(actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("1.0000"))
+
+
+@pytest.mark.django_db
+def test_moving_weighted_average_cost_across_receipts_and_issues_with_rounding(
+    warehouse_and_product,
+):
+    """Moving weighted-average updates deterministically across varied receipt costs and issues."""
+    wh_user, wh, prod = warehouse_and_product
+
+    # Receipt 1: 2 units @ 10.0000 = $20.00 -> avg = 10.0000
+    tx1, bal = record_stock_receipt(
+        actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("2.0000"),
+        unit_cost=Decimal("10.0000"),
+    )
+    assert tx1.total_cost == Decimal("20.00")
+    assert bal.inventory_value == Decimal("20.00")
+    assert bal.average_unit_cost == Decimal("10.0000")
+
+    # Receipt 2: 1 unit @ 11.0000 = $11.00 -> total 3 units, value $31.00 -> avg = 10.3333
+    tx2, bal = record_stock_receipt(
+        actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("1.0000"),
+        unit_cost=Decimal("11.0000"),
+    )
+    assert tx2.total_cost == Decimal("11.00")
+    assert bal.inventory_value == Decimal("31.00")
+    assert bal.average_unit_cost == Decimal("10.3333")
+
+    # Issue 1 unit at avg 10.3333 -> $10.33 out, remaining 2 units, value $20.67 -> avg = 10.3350
+    tx3, bal = issue_stock(
+        actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("1.0000"),
+        notes="Partial issue 1",
+    )
+    assert tx3.unit_cost == Decimal("10.3333")
+    assert tx3.total_cost == Decimal("10.33")
+    assert bal.inventory_value == Decimal("20.67")
+    assert bal.average_unit_cost == Decimal("10.3350")
+
+    # Receipt 3: 3 units @ 12.1255 (3 * 12.1255 = 36.3765 -> $36.38) -> 5 units, value $57.05
+    tx4, bal = record_stock_receipt(
+        actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("3.0000"),
+        unit_cost=Decimal("12.1255"),
+    )
+    assert tx4.total_cost == Decimal("36.38")
+    assert bal.inventory_value == Decimal("57.05")
+    assert bal.average_unit_cost == Decimal("11.4100")
+
+    # Issue all remaining 5 units -> clears residual value to exact 0.00 & avg 0.0000.
+    tx5, bal = issue_stock(
+        actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("5.0000"),
+        notes="Full clear",
+    )
+    assert tx5.total_cost == Decimal("57.05")
+    assert bal.inventory_value == Decimal("0.00")
+    assert bal.average_unit_cost == Decimal("0.0000")

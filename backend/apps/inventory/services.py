@@ -1,5 +1,5 @@
 """Transactional inventory services with row-level select_for_update() locking."""
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -81,6 +81,59 @@ def _lock_stock_balances_for_items(
     return locked
 
 
+UNIT_COST_QUANTUM = Decimal("0.0001")
+MONEY_QUANTUM = Decimal("0.01")
+
+
+def _apply_moving_average_valuation(
+    *,
+    balance: StockBalance,
+    quantity_delta: Decimal,
+    incoming_unit_cost: Decimal,
+    incoming_total_cost: Decimal | None = None,
+) -> tuple[Decimal, Decimal]:
+    """Update moving weighted-average cost and total inventory value on a locked balance."""
+    if quantity_delta == Decimal("0"):
+        return balance.average_unit_cost, Decimal("0.00")
+
+    old_on_hand = balance.quantity_on_hand
+    new_on_hand = old_on_hand + quantity_delta
+
+    if quantity_delta > Decimal("0"):
+        in_unit = incoming_unit_cost.quantize(UNIT_COST_QUANTUM, rounding=ROUND_HALF_UP)
+        if incoming_total_cost is not None:
+            in_total = incoming_total_cost.quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+        else:
+            in_total = (quantity_delta * in_unit).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+        new_value = (balance.inventory_value + in_total).quantize(
+            MONEY_QUANTUM, rounding=ROUND_HALF_UP
+        )
+        balance.inventory_value = new_value
+        balance.average_unit_cost = (
+            (new_value / new_on_hand).quantize(UNIT_COST_QUANTUM, rounding=ROUND_HALF_UP)
+            if new_on_hand > Decimal("0")
+            else Decimal("0.0000")
+        )
+        return in_unit, in_total
+
+    qty_out = -quantity_delta
+    old_avg = balance.average_unit_cost
+    if new_on_hand == Decimal("0"):
+        out_total = balance.inventory_value
+        balance.inventory_value = Decimal("0.00")
+        balance.average_unit_cost = Decimal("0.0000")
+    else:
+        raw_out = (qty_out * old_avg).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+        out_total = min(raw_out, balance.inventory_value)
+        balance.inventory_value = (balance.inventory_value - out_total).quantize(
+            MONEY_QUANTUM, rounding=ROUND_HALF_UP
+        )
+        balance.average_unit_cost = (balance.inventory_value / new_on_hand).quantize(
+            UNIT_COST_QUANTUM, rounding=ROUND_HALF_UP
+        )
+    return old_avg, out_total
+
+
 def _post_ledger_movement(
     *,
     actor,
@@ -90,6 +143,7 @@ def _post_ledger_movement(
     quantity_delta: Decimal,
     reserved_delta: Decimal,
     unit_cost: Decimal | None = None,
+    total_cost: Decimal | None = None,
     reference_type: str = "",
     reference_id: str = "",
     notes: str = "",
@@ -129,7 +183,21 @@ def _post_ledger_movement(
                 f"Insufficient available stock for SKU {product.sku} at {warehouse.code}."
             )
 
-        effective_cost = product.unit_cost if unit_cost is None else unit_cost
+        if unit_cost is not None:
+            effective_cost = unit_cost
+        elif transaction_type == TransactionType.ADJUSTMENT and balance.average_unit_cost > Decimal(
+            "0"
+        ):
+            effective_cost = balance.average_unit_cost
+        else:
+            effective_cost = product.unit_cost
+
+        ledger_unit_cost, ledger_total_cost = _apply_moving_average_valuation(
+            balance=balance,
+            quantity_delta=quantity_delta,
+            incoming_unit_cost=effective_cost,
+            incoming_total_cost=total_cost,
+        )
         ledger_tx = InventoryTransaction.objects.create(
             company_code=actor.company_code,
             product=product,
@@ -137,7 +205,8 @@ def _post_ledger_movement(
             transaction_type=transaction_type,
             quantity_delta=quantity_delta,
             reserved_delta=reserved_delta,
-            unit_cost=effective_cost,
+            unit_cost=ledger_unit_cost,
+            total_cost=ledger_total_cost,
             currency=product.currency,
             reference_type=reference_type,
             reference_id=str(reference_id),
@@ -147,7 +216,15 @@ def _post_ledger_movement(
 
         balance.quantity_on_hand = new_on_hand
         balance.quantity_reserved = new_reserved
-        balance.save(update_fields=["quantity_on_hand", "quantity_reserved", "updated_at"])
+        balance.save(
+            update_fields=[
+                "quantity_on_hand",
+                "quantity_reserved",
+                "average_unit_cost",
+                "inventory_value",
+                "updated_at",
+            ]
+        )
         return ledger_tx, balance
 
 
@@ -290,6 +367,7 @@ def record_stock_receipt(
     warehouse: Warehouse,
     quantity: Decimal,
     unit_cost: Decimal | None = None,
+    total_cost: Decimal | None = None,
     reference_type: str = "",
     reference_id: str = "",
     notes: str = "",
@@ -308,6 +386,7 @@ def record_stock_receipt(
             quantity_delta=quantity,
             reserved_delta=Decimal("0.0000"),
             unit_cost=unit_cost,
+            total_cost=total_cost,
             reference_type=reference_type,
             reference_id=reference_id,
             notes=notes,
@@ -483,6 +562,11 @@ def _post_batch_movements(
                     f"Insufficient available stock for SKU {product.sku} at {warehouse.code}."
                 )
 
+            ledger_unit_cost, ledger_total_cost = _apply_moving_average_valuation(
+                balance=balance,
+                quantity_delta=qty_delta,
+                incoming_unit_cost=balance.average_unit_cost or product.unit_cost,
+            )
             ledger_tx = InventoryTransaction.objects.create(
                 company_code=actor.company_code,
                 product=product,
@@ -490,7 +574,8 @@ def _post_batch_movements(
                 transaction_type=transaction_type,
                 quantity_delta=qty_delta,
                 reserved_delta=res_delta,
-                unit_cost=product.unit_cost,
+                unit_cost=ledger_unit_cost,
+                total_cost=ledger_total_cost,
                 currency=product.currency,
                 reference_type=reference_type,
                 reference_id=str(reference_id),
@@ -499,7 +584,15 @@ def _post_batch_movements(
             )
             balance.quantity_on_hand = new_on_hand
             balance.quantity_reserved = new_reserved
-            balance.save(update_fields=["quantity_on_hand", "quantity_reserved", "updated_at"])
+            balance.save(
+                update_fields=[
+                    "quantity_on_hand",
+                    "quantity_reserved",
+                    "average_unit_cost",
+                    "inventory_value",
+                    "updated_at",
+                ]
+            )
             results.append((ledger_tx, balance))
 
         return results
