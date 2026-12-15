@@ -348,10 +348,122 @@ paths:
                 items:
                   $ref: '#/components/schemas/Account'
           description: ''
+  /api/v1/finance/invoices/:
+    get:
+      operationId: finance_invoices_list
+      description: List invoices or generate one idempotently from a DISPATCHED sales
+        order.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvoiceList'
+          description: ''
+    post:
+      operationId: finance_invoices_create
+      description: List invoices or generate one idempotently from a DISPATCHED sales
+        order.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Unique key preventing duplicate invoices on retries.
+        required: true
+      tags:
+      - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/finance/invoices/{id}/:
+    get:
+      operationId: finance_invoices_retrieve
+      description: Retrieve a single customer invoice within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/finance/invoices/{id}/void/:
+    post:
+      operationId: finance_invoices_void_create
+      description: Void an unpaid ISSUED invoice by posting a reversal journal entry.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceVoid'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/InvoiceVoid'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/InvoiceVoid'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
   /api/v1/finance/journal-entries/:
     get:
       operationId: finance_journal_entries_list
-      description: List posted and draft journal entries within company scope.
+      description: List journal entries or create a DRAFT manual journal entry.
       parameters:
       - name: page
         required: false
@@ -370,10 +482,59 @@ paths:
               schema:
                 $ref: '#/components/schemas/PaginatedJournalEntryList'
           description: ''
+    post:
+      operationId: finance_journal_entries_create
+      description: List journal entries or create a DRAFT manual journal entry.
+      tags:
+      - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualJournalCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ManualJournalCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ManualJournalCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+          description: ''
   /api/v1/finance/journal-entries/{id}/:
     get:
       operationId: finance_journal_entries_retrieve
       description: Retrieve a single journal entry with lines within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+          description: ''
+  /api/v1/finance/journal-entries/{id}/post/:
+    post:
+      operationId: finance_journal_entries_post_create
+      description: Post a SUBMITTED manual journal entry (creator can never post their
+        own journal).
       parameters:
       - in: path
         name: id
@@ -424,6 +585,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JournalEntry'
+          description: ''
+  /api/v1/finance/journal-entries/{id}/submit/:
+    post:
+      operationId: finance_journal_entries_submit_create
+      description: Submit a DRAFT manual journal entry for posting approval.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+          description: ''
+  /api/v1/finance/payments/:
+    get:
+      operationId: finance_payments_list
+      description: List customer payments or idempotently record a partial/full payment.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerPaymentList'
+          description: ''
+    post:
+      operationId: finance_payments_create
+      description: List customer payments or idempotently record a partial/full payment.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        description: Unique key preventing duplicate payments on retries.
+        required: true
+      tags:
+      - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerPaymentCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
+          description: ''
+  /api/v1/finance/payments/{id}/:
+    get:
+      operationId: finance_payments_retrieve
+      description: Retrieve a single customer payment within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerPayment'
           description: ''
   /api/v1/finance/periods/:
     get:
@@ -538,6 +798,93 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AccountingPeriod'
+          description: ''
+  /api/v1/finance/reports/account-ledger/:
+    get:
+      operationId: finance_reports_account_ledger_retrieve
+      description: Generate the posted chronological Account Ledger with running balance.
+      parameters:
+      - in: query
+        name: account_code
+        schema:
+          type: string
+          maxLength: 16
+          minLength: 1
+      - in: query
+        name: account_id
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: end_date
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: start_date
+        schema:
+          type: string
+          format: date
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/finance/reports/ar-aging/:
+    get:
+      operationId: finance_reports_ar_aging_retrieve
+      description: Generate Accounts Receivable aging buckets over open invoices.
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/finance/reports/inventory-valuation/:
+    get:
+      operationId: finance_reports_inventory_valuation_retrieve
+      description: Generate inventory sub-ledger valuation report reconciled to GL
+        inventory accounts.
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/finance/reports/trial-balance/:
+    get:
+      operationId: finance_reports_trial_balance_retrieve
+      description: Generate the posted Trial Balance report for caller's company.
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
           description: ''
   /api/v1/inventory/adjustments/:
     post:
@@ -2393,6 +2740,111 @@ components:
       required:
       - code
       - name
+    CustomerPayment:
+      type: object
+      description: Output serializer for a customer payment receipt.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        payment_number:
+          type: string
+          readOnly: true
+        invoice:
+          type: string
+          format: uuid
+          readOnly: true
+        invoice_number:
+          type: string
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_code:
+          type: string
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        payment_date:
+          type: string
+          format: date
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        notes:
+          type: string
+          readOnly: true
+        journal_entry:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - amount
+      - company_code
+      - created_at
+      - created_by
+      - currency
+      - customer
+      - customer_code
+      - customer_name
+      - id
+      - invoice
+      - invoice_number
+      - journal_entry
+      - notes
+      - payment_date
+      - payment_number
+      - reference
+    CustomerPaymentCreate:
+      type: object
+      description: Input validation for recording a customer payment against an invoice.
+      properties:
+        invoice_id:
+          type: string
+          format: uuid
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+        payment_date:
+          type: string
+          format: date
+        reference:
+          type: string
+          default: ''
+          maxLength: 64
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - amount
+      - invoice_id
     GoodsReceipt:
       type: object
       description: Output representation of an idempotent goods receipt.
@@ -2615,6 +3067,235 @@ components:
       - unit_cost
       - warehouse
       - warehouse_code
+    Invoice:
+      type: object
+      description: Output serializer for a customer invoice.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        invoice_number:
+          type: string
+          readOnly: true
+        sales_order:
+          type: string
+          format: uuid
+          readOnly: true
+        sales_order_number:
+          type: string
+          readOnly: true
+        customer:
+          type: string
+          format: uuid
+          readOnly: true
+        customer_code:
+          type: string
+          readOnly: true
+        customer_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/InvoiceStatusEnum'
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        issue_date:
+          type: string
+          format: date
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          readOnly: true
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,2}(?:\.\d{0,4})?$
+          readOnly: true
+        subtotal_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        tax_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        total_amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        amount_paid:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        balance_due:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        journal_entry:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        void_journal_entry:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        notes:
+          type: string
+          readOnly: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        voided_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        voided_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+          readOnly: true
+      required:
+      - amount_paid
+      - balance_due
+      - company_code
+      - created_at
+      - created_by
+      - currency
+      - customer
+      - customer_code
+      - customer_name
+      - due_date
+      - id
+      - invoice_number
+      - issue_date
+      - journal_entry
+      - lines
+      - notes
+      - sales_order
+      - sales_order_number
+      - status
+      - subtotal_amount
+      - tax_amount
+      - tax_rate
+      - total_amount
+      - updated_at
+      - void_journal_entry
+      - voided_at
+      - voided_by
+    InvoiceCreate:
+      type: object
+      description: Input validation for generating an invoice from a dispatched SalesOrder.
+      properties:
+        sales_order_id:
+          type: string
+          format: uuid
+        issue_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        notes:
+          type: string
+          default: ''
+          maxLength: 255
+      required:
+      - sales_order_id
+    InvoiceLine:
+      type: object
+      description: Output serializer for a customer invoice line.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        product:
+          type: string
+          format: uuid
+          readOnly: true
+        product_sku:
+          type: string
+          readOnly: true
+        product_name:
+          type: string
+          readOnly: true
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        unit_price_snapshot:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        line_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - currency
+      - id
+      - line_total
+      - product
+      - product_name
+      - product_sku
+      - quantity
+      - unit_price_snapshot
+    InvoiceStatusEnum:
+      enum:
+      - issued
+      - partially_paid
+      - paid
+      - void
+      type: string
+      description: |-
+        * `issued` - Issued
+        * `partially_paid` - Partially Paid
+        * `paid` - Paid
+        * `void` - Void
+    InvoiceVoid:
+      type: object
+      description: Optional reason when voiding an unpaid invoice.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
     JournalEntry:
       type: object
       description: Output serializer for a journal entry header with nested lines.
@@ -2814,6 +3495,48 @@ components:
       required:
       - access
       - user
+    ManualJournalCreate:
+      type: object
+      description: Input validation for creating a DRAFT manual journal entry.
+      properties:
+        entry_date:
+          type: string
+          format: date
+        description:
+          type: string
+          maxLength: 255
+          minLength: 3
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManualJournalLineInput'
+      required:
+      - description
+      - lines
+    ManualJournalLineInput:
+      type: object
+      description: Input validation for one line of a manual journal entry.
+      properties:
+        account_id:
+          type: string
+          format: uuid
+        account_code:
+          type: string
+          maxLength: 16
+        debit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+        credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          default: '0.00'
+        description:
+          type: string
+          default: ''
+          maxLength: 255
     MessageResponse:
       type: object
       description: Simple confirmation response payload.
@@ -2945,6 +3668,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Customer'
+    PaginatedCustomerPaymentList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomerPayment'
     PaginatedGoodsReceiptList:
       type: object
       required:
@@ -2991,6 +3737,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InventoryTransaction'
+    PaginatedInvoiceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invoice'
     PaginatedJournalEntryList:
       type: object
       required:

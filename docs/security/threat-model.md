@@ -45,5 +45,11 @@ This living threat model is mapped to OWASP Top 10 and updated with each build p
 - **Double-Posting & Backdated Closed-Period Manipulation (Tampering):** Automatic postings enforce unique `(company_code, source_type, source_id, event)` (`finance_unique_source_posting`); posting into a `CLOSED` accounting period raises `ClosedAccountingPeriodError` inside `transaction.atomic()`, rolling back the goods receipt, production record, or sales dispatch atomically; period close/reopen requires `manager` or `finance` role and writes `AuditLog` entries.
 - **Privilege Scope on Financial Data (Elevation / Info Disclosure):** Operational roles (`sales`, `warehouse`, `procurement`, `production`) receive `403` on `/api/v1/finance/*`; `admin` is read-only; cross-company lookups return `404`.
 
+## Phase 7b Controls (Invoicing, Customer Payments, Reports & Manual Journals)
+- **Duplicate Invoicing & Race Overpayment (Tampering / DoS):** `Invoice` enforces 1:1 `sales_order` uniqueness and per-company `Idempotency-Key` + SHA-256 request hash; `create_invoice_from_sales_order` locks `SalesOrder` and `CompanySequence` via `select_for_update()`. `CustomerPayment` locks `Invoice` via `select_for_update()`, rejects `amount > balance_due` (`409 overpayment_not_allowed`), and is backed by DB check constraint `finance_invoice_paid_bounds` (`0 <= amount_paid <= total_amount`).
+- **Self-Approved Manual Ledger Entries (Elevation of Privilege / Repudiation):** Manual journals require `draft -> submitted -> posted`; `post_manual_journal` rejects `created_by == actor` (`403 finance_separation_of_duties`) alongside DB constraint `finance_manual_journal_sod`. Invoice creation, voiding, payments, and manual journal lifecycle write `AuditLog` entries.
+- **Tax / Price Tampering (Tampering):** Invoice amounts copy server-side `SalesOrderLine` snapshots and compute tax exclusively from `settings.ERP_DEFAULT_TAX_RATE`.
+
 ## Open Items for Upcoming Phases
-- Phase 7b: Document invoicing number counters, customer payment overpayment/race locks, and manual journal SoD constraints.
+- Phase 8: Document frontend memory-only token handling, XSS prevention, and CSP alignment.
+- Phase 9: Complete final production threat review and load/observability verification.
