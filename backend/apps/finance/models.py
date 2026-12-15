@@ -250,3 +250,224 @@ class JournalLine(models.Model):
     def __str__(self) -> str:
         side = f"DR {self.debit}" if self.debit > 0 else f"CR {self.credit}"
         return f"Line {self.line_number}: {self.account.code} {side}"
+
+
+class CompanySequence(models.Model):
+    """Per-company locked counter for sequential document numbers (invoices, payments)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company_code = models.CharField(max_length=32, default="DEFAULT", db_index=True)
+    sequence_name = models.CharField(max_length=32)
+    next_number = models.PositiveIntegerField(default=1)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company_code", "sequence_name"],
+                name="finance_unique_company_sequence",
+            ),
+            models.CheckConstraint(
+                condition=Q(next_number__gte=1),
+                name="finance_sequence_positive",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.company_code}:{self.sequence_name}={self.next_number}"
+
+
+class InvoiceStatus(models.TextChoices):
+    """Lifecycle states for a customer sales invoice."""
+
+    ISSUED = "issued", "Issued"
+    PARTIALLY_PAID = "partially_paid", "Partially Paid"
+    PAID = "paid", "Paid"
+    VOID = "void", "Void"
+
+
+class Invoice(models.Model):
+    """Customer invoice generated 1:1 from a dispatched SalesOrder."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company_code = models.CharField(max_length=32, default="DEFAULT", db_index=True)
+    invoice_number = models.CharField(max_length=40, db_index=True)
+    sales_order = models.OneToOneField(
+        "sales.SalesOrder",
+        on_delete=models.PROTECT,
+        related_name="invoice",
+    )
+    customer = models.ForeignKey(
+        "sales.Customer",
+        on_delete=models.PROTECT,
+        related_name="invoices",
+    )
+    status = models.CharField(
+        max_length=24,
+        choices=InvoiceStatus.choices,
+        default=InvoiceStatus.ISSUED,
+        db_index=True,
+    )
+    currency = models.CharField(max_length=3, default="USD")
+    issue_date = models.DateField(db_index=True)
+    due_date = models.DateField(db_index=True)
+    tax_rate = models.DecimalField(max_digits=6, decimal_places=4, default=Decimal("0.0000"))
+    subtotal_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    tax_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    total_amount = models.DecimalField(max_digits=14, decimal_places=2)
+    amount_paid = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    idempotency_key = models.CharField(max_length=128)
+    request_hash = models.CharField(max_length=64)
+    journal_entry = models.ForeignKey(
+        JournalEntry,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="invoices",
+    )
+    void_journal_entry = models.ForeignKey(
+        JournalEntry,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="voided_invoices",
+    )
+    notes = models.CharField(max_length=255, blank=True, default="")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="created_invoices",
+    )
+    voided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="voided_invoices",
+    )
+    voided_at = models.DateTimeField(null=True, blank=True)
+    response_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    response_body = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-issue_date", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company_code", "invoice_number"],
+                name="finance_unique_invoice_number",
+            ),
+            models.UniqueConstraint(
+                fields=["company_code", "idempotency_key"],
+                name="finance_unique_invoice_idempotency",
+            ),
+            models.CheckConstraint(
+                condition=Q(total_amount__gt=0),
+                name="finance_invoice_total_gt_0",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount_paid__gte=0) & Q(amount_paid__lte=F("total_amount")),
+                name="finance_invoice_paid_bounds",
+            ),
+            models.CheckConstraint(
+                condition=Q(due_date__gte=F("issue_date")),
+                name="finance_invoice_valid_due_date",
+            ),
+        ]
+
+    @property
+    def balance_due(self) -> Decimal:
+        """Outstanding Accounts Receivable balance on this invoice."""
+        if self.status == InvoiceStatus.VOID:
+            return Decimal("0.00")
+        return self.total_amount - self.amount_paid
+
+    def __str__(self) -> str:
+        return f"{self.invoice_number} ({self.status})"
+
+
+class InvoiceLine(models.Model):
+    """Snapshot line copied from a dispatched SalesOrderLine."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="lines",
+    )
+    product = models.ForeignKey(
+        "inventory.Product",
+        on_delete=models.PROTECT,
+        related_name="invoice_lines",
+    )
+    quantity = models.DecimalField(max_digits=14, decimal_places=4)
+    unit_price_snapshot = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
+    line_total = models.DecimalField(max_digits=14, decimal_places=2)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.invoice.invoice_number} - {self.product.sku} x {self.quantity}"
+
+
+class CustomerPayment(models.Model):
+    """Customer receipt applied against an issued/partially paid Invoice."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    company_code = models.CharField(max_length=32, default="DEFAULT", db_index=True)
+    payment_number = models.CharField(max_length=40, db_index=True)
+    invoice = models.ForeignKey(
+        Invoice,
+        on_delete=models.PROTECT,
+        related_name="payments",
+    )
+    customer = models.ForeignKey(
+        "sales.Customer",
+        on_delete=models.PROTECT,
+        related_name="payments",
+    )
+    amount = models.DecimalField(max_digits=14, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
+    payment_date = models.DateField(db_index=True)
+    reference = models.CharField(max_length=64, blank=True, default="")
+    notes = models.CharField(max_length=255, blank=True, default="")
+    idempotency_key = models.CharField(max_length=128)
+    request_hash = models.CharField(max_length=64)
+    journal_entry = models.ForeignKey(
+        JournalEntry,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="customer_payments",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="recorded_payments",
+    )
+    response_status = models.PositiveSmallIntegerField(null=True, blank=True)
+    response_body = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-payment_date", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company_code", "payment_number"],
+                name="finance_unique_payment_number",
+            ),
+            models.UniqueConstraint(
+                fields=["company_code", "idempotency_key"],
+                name="finance_unique_payment_idempotency",
+            ),
+            models.CheckConstraint(
+                condition=Q(amount__gt=0),
+                name="finance_payment_amount_gt_0",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.payment_number}: {self.amount} {self.currency}"

@@ -1,7 +1,9 @@
-"""Transactional double-entry accounting services, CoA seeding, periods, and auto-postings."""
+"""Transactional double-entry accounting services, invoicing, payments, and auto-postings."""
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+import hashlib
+import json
 import uuid
 
 from django.conf import settings
@@ -12,6 +14,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.exceptions import APIException
+from rest_framework.renderers import JSONRenderer
 
 from apps.audit.services import record_audit_event
 from apps.finance.models import (
@@ -20,13 +23,24 @@ from apps.finance.models import (
     AccountingPeriod,
     AccountingPeriodStatus,
     AccountType,
+    CompanySequence,
+    CustomerPayment,
+    Invoice,
+    InvoiceLine,
+    InvoiceStatus,
     JournalEntry,
     JournalEntryStatus,
     JournalLine,
     NormalBalance,
 )
+from apps.finance.serializers import (
+    CustomerPaymentSerializer,
+    InvoiceSerializer,
+)
 from apps.inventory.models import ProductType
 from apps.inventory.selectors import get_inventory_valuation_totals
+from apps.sales.models import SalesOrderStatus
+from apps.sales.selectors import list_sales_orders_for_company
 
 MONEY_QUANTUM = Decimal("0.01")
 
@@ -124,6 +138,62 @@ class InvalidPeriodTransitionError(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = "Invalid accounting period transition."
     default_code = "invalid_period_transition"
+
+
+class DuplicateInvoiceError(APIException):
+    """Raised when attempting to invoice an already-invoiced sales order."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "An invoice already exists for this sales order."
+    default_code = "duplicate_invoice"
+
+
+class InvoiceConflictError(APIException):
+    """Raised when an invoice Idempotency-Key is reused with a different payload."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Idempotency-Key was already used with a different invoice payload."
+    default_code = "invoice_idempotency_conflict"
+
+
+class InvalidInvoiceOperationError(APIException):
+    """Raised on invalid invoice inputs or state transitions."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Invalid invoice operation."
+    default_code = "invalid_invoice_operation"
+
+
+class OverPaymentError(APIException):
+    """Raised when a payment exceeds an invoice's remaining balance due."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Payment amount exceeds invoice balance due."
+    default_code = "overpayment_not_allowed"
+
+
+class PaymentConflictError(APIException):
+    """Raised when a payment Idempotency-Key is reused with a different payload."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Idempotency-Key was already used with a different payment payload."
+    default_code = "payment_idempotency_conflict"
+
+
+class InvalidJournalTransitionError(APIException):
+    """Raised on invalid manual journal status transition."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Invalid journal entry transition."
+    default_code = "invalid_journal_transition"
+
+
+class SeparationOfDutiesError(APIException):
+    """Raised when a manual journal creator tries to post their own entry."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    default_detail = "Separation of duties violation: creator cannot post their own journal."
+    default_code = "finance_separation_of_duties"
 
 
 def _round_money(value: Decimal) -> Decimal:
@@ -342,15 +412,17 @@ def _validate_and_build_lines(
         raise AccountingPostingError("A journal entry must contain at least 2 lines.")
 
     accounts_by_code = ensure_default_chart_of_accounts(company_code=company_code)
+    accounts_by_id = {acc.id: acc for acc in accounts_by_code.values()}
     total_debit = Decimal("0.00")
     total_credit = Decimal("0.00")
     normalized: list[dict] = []
 
     for idx, line in enumerate(lines_spec, start=1):
         account = line.get("account")
-        if account is None:
-            account_code = line.get("account_code")
-            account = accounts_by_code.get(account_code)
+        if account is None and line.get("account_id"):
+            account = accounts_by_id.get(line["account_id"])
+        if account is None and line.get("account_code"):
+            account = accounts_by_code.get(line["account_code"])
         if account is None or account.company_code != company_code or not account.is_active:
             raise AccountingPostingError("Target GL account is missing or inactive.")
 
@@ -854,3 +926,594 @@ def reconcile_inventory_subledger_to_gl(*, company_code: str) -> dict:
             and subledger["total_value"] == subledger["ledger_tx_total_value"]
         ),
     }
+
+
+def _next_company_sequence(*, company_code: str, sequence_name: str, prefix: str) -> str:
+    """Allocate a gap-free sequential document number using a row-locked counter."""
+    try:
+        with transaction.atomic():
+            CompanySequence.objects.get_or_create(
+                company_code=company_code,
+                sequence_name=sequence_name,
+                defaults={"next_number": 1},
+            )
+    except IntegrityError:
+        pass
+
+    seq = CompanySequence.objects.select_for_update().get(
+        company_code=company_code,
+        sequence_name=sequence_name,
+    )
+    current = seq.next_number
+    seq.next_number = current + 1
+    seq.save(update_fields=["next_number", "updated_at"])
+    return f"{prefix}-{timezone.now():%Y}-{current:06d}"
+
+
+def _hash_payload(data: dict) -> str:
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _lock_invoice_for_payment(invoice_id) -> Invoice:
+    """Acquire a PostgreSQL FOR UPDATE lock on the target Invoice row."""
+    return Invoice.objects.select_for_update().get(pk=invoice_id)
+
+
+def create_invoice_from_sales_order(
+    *,
+    actor,
+    sales_order_id,
+    idempotency_key: str,
+    issue_date: date | None = None,
+    due_date: date | None = None,
+    notes: str = "",
+    request: HttpRequest | None = None,
+) -> tuple[int, dict, bool]:
+    """Create a 1:1 customer invoice from a DISPATCHED SalesOrder and post AR/Revenue/Tax GL."""
+    cleaned_key = (idempotency_key or "").strip()
+    if not cleaned_key or len(cleaned_key) > 128:
+        raise InvalidInvoiceOperationError(
+            "Idempotency-Key header is required and must be 1..128 characters."
+        )
+
+    effective_issue = issue_date or timezone.localdate()
+    effective_due = due_date or (effective_issue + timedelta(days=30))
+    if effective_due < effective_issue:
+        raise InvalidInvoiceOperationError("due_date must be >= issue_date.")
+
+    req_hash = _hash_payload(
+        {
+            "sales_order_id": str(sales_order_id),
+            "issue_date": str(effective_issue),
+            "due_date": str(effective_due),
+            "notes": notes.strip(),
+        }
+    )
+
+    with transaction.atomic():
+        existing_by_key = (
+            Invoice.objects.select_for_update()
+            .filter(company_code=actor.company_code, idempotency_key=cleaned_key)
+            .first()
+        )
+        if existing_by_key is not None:
+            if existing_by_key.request_hash != req_hash:
+                raise InvoiceConflictError()
+            return (
+                int(existing_by_key.response_status or status.HTTP_201_CREATED),
+                existing_by_key.response_body,
+                False,
+            )
+
+        locked_order = (
+            list_sales_orders_for_company(company_code=actor.company_code)
+            .select_for_update()
+            .filter(pk=sales_order_id)
+            .first()
+        )
+        if locked_order is None:
+            raise InvalidInvoiceOperationError("Sales order not found in company scope.")
+
+        # Re-check idempotency after locking SalesOrder for parallel same-order retries.
+        existing_after_lock = (
+            Invoice.objects.filter(
+                company_code=actor.company_code,
+                idempotency_key=cleaned_key,
+            ).first()
+        )
+        if existing_after_lock is not None:
+            if existing_after_lock.request_hash != req_hash:
+                raise InvoiceConflictError()
+            return (
+                int(existing_after_lock.response_status or status.HTTP_201_CREATED),
+                existing_after_lock.response_body,
+                False,
+            )
+
+        if locked_order.status != SalesOrderStatus.DISPATCHED:
+            raise InvalidInvoiceOperationError(
+                f"Cannot invoice sales order in status '{locked_order.status}'; "
+                f"order must be '{SalesOrderStatus.DISPATCHED}'."
+            )
+        if Invoice.objects.filter(sales_order=locked_order).exists():
+            raise DuplicateInvoiceError()
+
+        order_lines = list(locked_order.lines.select_related("product").all())
+        if not order_lines:
+            raise InvalidInvoiceOperationError("Sales order has no lines to invoice.")
+
+        subtotal = _round_money(locked_order.subtotal_amount)
+        tax_rate = Decimal(
+            getattr(settings, "ERP_DEFAULT_TAX_RATE", Decimal("0.00"))
+        ).quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP)
+        if tax_rate < Decimal("0.0000"):
+            raise InvalidInvoiceOperationError("Configured tax rate cannot be negative.")
+        tax_amount = _round_money(subtotal * tax_rate)
+        total_amount = _round_money(subtotal + tax_amount)
+        if total_amount <= Decimal("0.00"):
+            raise InvalidInvoiceOperationError("Invoice total_amount must be greater than zero.")
+
+        invoice_number = _next_company_sequence(
+            company_code=actor.company_code,
+            sequence_name="invoice",
+            prefix="INV",
+        )
+
+        try:
+            with transaction.atomic():
+                invoice = Invoice.objects.create(
+                    company_code=actor.company_code,
+                    invoice_number=invoice_number,
+                    sales_order=locked_order,
+                    customer=locked_order.customer,
+                    status=InvoiceStatus.ISSUED,
+                    currency=locked_order.currency,
+                    issue_date=effective_issue,
+                    due_date=effective_due,
+                    tax_rate=tax_rate,
+                    subtotal_amount=subtotal,
+                    tax_amount=tax_amount,
+                    total_amount=total_amount,
+                    amount_paid=Decimal("0.00"),
+                    idempotency_key=cleaned_key,
+                    request_hash=req_hash,
+                    notes=notes.strip(),
+                    created_by=actor,
+                )
+        except IntegrityError as exc:
+            raise DuplicateInvoiceError() from exc
+
+        InvoiceLine.objects.bulk_create(
+            [
+                InvoiceLine(
+                    invoice=invoice,
+                    product=line.product,
+                    quantity=line.quantity,
+                    unit_price_snapshot=line.unit_price_snapshot,
+                    currency=line.currency,
+                    line_total=line.line_total,
+                )
+                for line in order_lines
+            ]
+        )
+
+        gl_lines = [
+            {
+                "account_code": AccountCode.ACCOUNTS_RECEIVABLE,
+                "debit": total_amount,
+                "credit": Decimal("0.00"),
+                "description": f"AR for {invoice_number} ({locked_order.order_number})",
+            },
+            {
+                "account_code": AccountCode.REVENUE,
+                "debit": Decimal("0.00"),
+                "credit": subtotal,
+                "description": f"Sales revenue {invoice_number}",
+            },
+        ]
+        if tax_amount > Decimal("0.00"):
+            gl_lines.append(
+                {
+                    "account_code": AccountCode.SALES_TAX_PAYABLE,
+                    "debit": Decimal("0.00"),
+                    "credit": tax_amount,
+                    "description": f"Sales tax payable {invoice_number}",
+                }
+            )
+
+        je, _ = post_automatic_journal_entry(
+            actor=actor,
+            source_type="finance.Invoice",
+            source_id=str(invoice.id),
+            event="invoice_issued",
+            description=f"Customer Invoice {invoice_number} for {locked_order.order_number}",
+            entry_date=effective_issue,
+            lines=gl_lines,
+            request=request,
+        )
+        invoice.journal_entry = je
+        invoice.save(update_fields=["journal_entry"])
+
+        fresh_inv = (
+            Invoice.objects.select_related("sales_order", "customer", "journal_entry")
+            .prefetch_related("lines__product")
+            .get(pk=invoice.pk)
+        )
+        payload = json.loads(
+            JSONRenderer().render(InvoiceSerializer(fresh_inv).data).decode("utf-8")
+        )
+        invoice.response_status = status.HTTP_201_CREATED
+        invoice.response_body = payload
+        invoice.save(update_fields=["response_status", "response_body"])
+
+        record_audit_event(
+            action="finance.invoice_created",
+            target_type="finance.Invoice",
+            target_id=str(invoice.id),
+            actor=actor,
+            after_values={
+                "invoice_number": invoice.invoice_number,
+                "sales_order_number": locked_order.order_number,
+                "subtotal_amount": str(subtotal),
+                "tax_amount": str(tax_amount),
+                "total_amount": str(total_amount),
+            },
+            request=request,
+            company_code=actor.company_code,
+        )
+        return status.HTTP_201_CREATED, payload, True
+
+
+def void_invoice(
+    *,
+    actor,
+    invoice: Invoice,
+    reason: str = "",
+    request: HttpRequest | None = None,
+) -> Invoice:
+    """Void an unpaid ISSUED invoice by posting a reversal journal entry."""
+    with transaction.atomic():
+        locked = Invoice.objects.select_for_update().get(pk=invoice.pk)
+        if locked.status != InvoiceStatus.ISSUED or locked.amount_paid > Decimal("0.00"):
+            raise InvalidInvoiceOperationError(
+                "Only unpaid invoices in status 'issued' can be voided."
+            )
+        reversal = reverse_journal_entry(
+            actor=actor,
+            entry=locked.journal_entry,
+            reason=reason.strip() or f"Void invoice {locked.invoice_number}",
+            request=request,
+        )
+        before_status = locked.status
+        locked.status = InvoiceStatus.VOID
+        locked.void_journal_entry = reversal
+        locked.voided_by = actor
+        locked.voided_at = timezone.now()
+        locked.save(
+            update_fields=["status", "void_journal_entry", "voided_by", "voided_at", "updated_at"]
+        )
+        record_audit_event(
+            action="finance.invoice_voided",
+            target_type="finance.Invoice",
+            target_id=str(locked.id),
+            actor=actor,
+            before_values={"status": before_status},
+            after_values={
+                "status": locked.status,
+                "invoice_number": locked.invoice_number,
+                "void_journal_entry_id": str(reversal.id),
+                "reason": reason.strip(),
+            },
+            request=request,
+            company_code=actor.company_code,
+        )
+        return locked
+
+
+def record_customer_payment(
+    *,
+    actor,
+    invoice: Invoice,
+    amount: Decimal,
+    idempotency_key: str,
+    payment_date: date | None = None,
+    reference: str = "",
+    notes: str = "",
+    request: HttpRequest | None = None,
+) -> tuple[int, dict, bool]:
+    """Idempotently record partial or full customer payment against an Invoice."""
+    cleaned_key = (idempotency_key or "").strip()
+    if not cleaned_key or len(cleaned_key) > 128:
+        raise InvalidInvoiceOperationError(
+            "Idempotency-Key header is required and must be 1..128 characters."
+        )
+
+    pay_amount = _round_money(amount)
+    if pay_amount <= Decimal("0.00"):
+        raise InvalidInvoiceOperationError("Payment amount must be greater than zero.")
+
+    effective_date = payment_date or timezone.localdate()
+    req_hash = _hash_payload(
+        {
+            "invoice_id": str(invoice.id),
+            "amount": str(pay_amount),
+            "payment_date": str(effective_date),
+            "reference": reference.strip(),
+            "notes": notes.strip(),
+        }
+    )
+
+    with transaction.atomic():
+        existing_by_key = (
+            CustomerPayment.objects.select_for_update()
+            .filter(company_code=actor.company_code, idempotency_key=cleaned_key)
+            .first()
+        )
+        if existing_by_key is not None:
+            if existing_by_key.request_hash != req_hash:
+                raise PaymentConflictError()
+            return (
+                int(existing_by_key.response_status or status.HTTP_201_CREATED),
+                existing_by_key.response_body,
+                False,
+            )
+
+        locked_inv = _lock_invoice_for_payment(invoice.pk)
+        if locked_inv.company_code != actor.company_code:
+            raise InvalidInvoiceOperationError("Invoice not found in company scope.")
+
+        existing_after_lock = (
+            CustomerPayment.objects.filter(
+                company_code=actor.company_code,
+                idempotency_key=cleaned_key,
+            ).first()
+        )
+        if existing_after_lock is not None:
+            if existing_after_lock.request_hash != req_hash:
+                raise PaymentConflictError()
+            return (
+                int(existing_after_lock.response_status or status.HTTP_201_CREATED),
+                existing_after_lock.response_body,
+                False,
+            )
+
+        if locked_inv.status in (InvoiceStatus.VOID, InvoiceStatus.PAID):
+            raise InvalidInvoiceOperationError(
+                f"Cannot record payment for invoice in status '{locked_inv.status}'."
+            )
+        if pay_amount > locked_inv.balance_due:
+            raise OverPaymentError(
+                f"Payment amount {pay_amount} exceeds invoice balance due {locked_inv.balance_due}."
+            )
+
+        payment_number = _next_company_sequence(
+            company_code=actor.company_code,
+            sequence_name="payment",
+            prefix="PAY",
+        )
+        before_paid = locked_inv.amount_paid
+        before_status = locked_inv.status
+
+        locked_inv.amount_paid = _round_money(locked_inv.amount_paid + pay_amount)
+        locked_inv.status = (
+            InvoiceStatus.PAID
+            if locked_inv.amount_paid == locked_inv.total_amount
+            else InvoiceStatus.PARTIALLY_PAID
+        )
+        locked_inv.save(update_fields=["amount_paid", "status", "updated_at"])
+
+        payment = CustomerPayment.objects.create(
+            company_code=actor.company_code,
+            payment_number=payment_number,
+            invoice=locked_inv,
+            customer=locked_inv.customer,
+            amount=pay_amount,
+            currency=locked_inv.currency,
+            payment_date=effective_date,
+            reference=reference.strip(),
+            notes=notes.strip(),
+            idempotency_key=cleaned_key,
+            request_hash=req_hash,
+            created_by=actor,
+        )
+
+        je, _ = post_automatic_journal_entry(
+            actor=actor,
+            source_type="finance.CustomerPayment",
+            source_id=str(payment.id),
+            event="customer_payment",
+            description=f"Customer Payment {payment_number} for {locked_inv.invoice_number}",
+            entry_date=effective_date,
+            lines=[
+                {
+                    "account_code": AccountCode.CASH,
+                    "debit": pay_amount,
+                    "credit": Decimal("0.00"),
+                    "description": f"Cash receipt {payment_number}",
+                },
+                {
+                    "account_code": AccountCode.ACCOUNTS_RECEIVABLE,
+                    "debit": Decimal("0.00"),
+                    "credit": pay_amount,
+                    "description": f"AR settlement {locked_inv.invoice_number}",
+                },
+            ],
+            request=request,
+        )
+        payment.journal_entry = je
+        payment.save(update_fields=["journal_entry"])
+
+        fresh_pay = CustomerPayment.objects.select_related(
+            "invoice", "customer", "journal_entry"
+        ).get(pk=payment.pk)
+        payload = json.loads(
+            JSONRenderer().render(CustomerPaymentSerializer(fresh_pay).data).decode("utf-8")
+        )
+        payment.response_status = status.HTTP_201_CREATED
+        payment.response_body = payload
+        payment.save(update_fields=["response_status", "response_body"])
+
+        record_audit_event(
+            action="finance.payment_recorded",
+            target_type="finance.CustomerPayment",
+            target_id=str(payment.id),
+            actor=actor,
+            before_values={
+                "invoice_status": before_status,
+                "invoice_amount_paid": str(before_paid),
+            },
+            after_values={
+                "payment_number": payment.payment_number,
+                "invoice_number": locked_inv.invoice_number,
+                "amount": str(pay_amount),
+                "invoice_status": locked_inv.status,
+                "invoice_balance_due": str(locked_inv.balance_due),
+            },
+            request=request,
+            company_code=actor.company_code,
+        )
+        return status.HTTP_201_CREATED, payload, True
+
+
+def create_manual_journal(
+    *,
+    actor,
+    description: str,
+    lines: list[dict],
+    entry_date: date | None = None,
+    request: HttpRequest | None = None,
+) -> JournalEntry:
+    """Create a DRAFT manual journal entry (cannot be posted by its own creator)."""
+    effective_date = entry_date or timezone.localdate()
+    currency = getattr(settings, "ERP_BASE_CURRENCY", "USD")
+
+    with transaction.atomic():
+        period = _resolve_open_period_for_posting(
+            company_code=actor.company_code,
+            entry_date=effective_date,
+        )
+        normalized_lines = _validate_and_build_lines(
+            company_code=actor.company_code,
+            lines_spec=lines,
+        )
+        entry = JournalEntry.objects.create(
+            company_code=actor.company_code,
+            entry_number=_build_entry_number(),
+            entry_date=effective_date,
+            period=period,
+            status=JournalEntryStatus.DRAFT,
+            is_manual=True,
+            source_type="",
+            source_id="",
+            event="",
+            description=description.strip()[:255],
+            currency=currency,
+            created_by=actor,
+        )
+        JournalLine.objects.bulk_create(
+            [
+                JournalLine(
+                    entry=entry,
+                    line_number=item["line_number"],
+                    account=item["account"],
+                    debit=item["debit"],
+                    credit=item["credit"],
+                    description=item["description"],
+                )
+                for item in normalized_lines
+            ]
+        )
+        record_audit_event(
+            action="finance.manual_journal_created",
+            target_type="finance.JournalEntry",
+            target_id=str(entry.id),
+            actor=actor,
+            after_values={
+                "entry_number": entry.entry_number,
+                "status": entry.status,
+                "period": period.name,
+            },
+            request=request,
+            company_code=actor.company_code,
+        )
+        return entry
+
+
+def submit_manual_journal(
+    *,
+    actor,
+    entry: JournalEntry,
+    request: HttpRequest | None = None,
+) -> JournalEntry:
+    """Submit a DRAFT manual journal entry for approval/posting."""
+    with transaction.atomic():
+        locked = JournalEntry.objects.select_for_update().get(pk=entry.pk)
+        if not locked.is_manual or locked.status != JournalEntryStatus.DRAFT:
+            raise InvalidJournalTransitionError(
+                f"Cannot submit journal entry in status '{locked.status}'."
+            )
+        before_status = locked.status
+        locked.status = JournalEntryStatus.SUBMITTED
+        locked.save(update_fields=["status"])
+        record_audit_event(
+            action="finance.manual_journal_submitted",
+            target_type="finance.JournalEntry",
+            target_id=str(locked.id),
+            actor=actor,
+            before_values={"status": before_status},
+            after_values={"status": locked.status, "entry_number": locked.entry_number},
+            request=request,
+            company_code=actor.company_code,
+        )
+        return locked
+
+
+def post_manual_journal(
+    *,
+    actor,
+    entry: JournalEntry,
+    request: HttpRequest | None = None,
+) -> JournalEntry:
+    """Post a SUBMITTED manual journal entry with strict Separation of Duties."""
+    with transaction.atomic():
+        locked = (
+            JournalEntry.objects.select_for_update()
+            .prefetch_related("lines__account")
+            .get(pk=entry.pk)
+        )
+        if not locked.is_manual:
+            raise InvalidJournalTransitionError("Only manual journal entries follow manual post.")
+        if locked.created_by_id == actor.id:
+            raise SeparationOfDutiesError()
+        if locked.status != JournalEntryStatus.SUBMITTED:
+            raise InvalidJournalTransitionError(
+                f"Cannot post manual journal in status '{locked.status}'; must be 'submitted'."
+            )
+
+        period = _resolve_open_period_for_posting(
+            company_code=actor.company_code,
+            entry_date=locked.entry_date,
+        )
+        before_status = locked.status
+        locked.period = period
+        locked.status = JournalEntryStatus.POSTED
+        locked.posted_by = actor
+        locked.posted_at = timezone.now()
+        locked.save(update_fields=["period", "status", "posted_by", "posted_at"])
+
+        record_audit_event(
+            action="finance.manual_journal_posted",
+            target_type="finance.JournalEntry",
+            target_id=str(locked.id),
+            actor=actor,
+            before_values={"status": before_status},
+            after_values={
+                "status": locked.status,
+                "entry_number": locked.entry_number,
+                "created_by": str(locked.created_by_id),
+                "posted_by": str(actor.id),
+            },
+            request=request,
+            company_code=actor.company_code,
+        )
+        return locked

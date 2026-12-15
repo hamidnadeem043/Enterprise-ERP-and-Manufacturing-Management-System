@@ -7,6 +7,7 @@ from apps.accounts.roles import UserRole
 FINANCE_READ_ROLES = (UserRole.FINANCE, UserRole.MANAGER, UserRole.ADMIN)
 FINANCE_WRITE_ROLES = (UserRole.FINANCE, UserRole.MANAGER)
 FINANCE_PERIOD_ROLES = (UserRole.FINANCE, UserRole.MANAGER)
+FINANCE_APPROVE_ROLES = (UserRole.MANAGER, UserRole.FINANCE)
 
 
 class FinancePermission(BasePermission):
@@ -18,6 +19,8 @@ class FinancePermission(BasePermission):
         action = getattr(view, "finance_action", None)
         if action == "period_manage":
             return request.user.role in FINANCE_PERIOD_ROLES
+        if action == "approve":
+            return request.user.role in FINANCE_APPROVE_ROLES
         if action == "write":
             return request.user.role in FINANCE_WRITE_ROLES
         if request.method in SAFE_METHODS:
