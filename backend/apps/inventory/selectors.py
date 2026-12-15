@@ -1,10 +1,16 @@
 """Read-only query helpers for inventory catalog, balances, and ledger derivation."""
 from decimal import Decimal
 
-from django.db.models import F, QuerySet, Sum
+from django.db.models import Case, DecimalField, F, QuerySet, Sum, When
 from django.db.models.functions import Coalesce
 
-from apps.inventory.models import InventoryTransaction, Product, StockBalance, Warehouse
+from apps.inventory.models import (
+    InventoryTransaction,
+    Product,
+    ProductType,
+    StockBalance,
+    Warehouse,
+)
 
 
 def list_warehouses(*, company_code: str) -> QuerySet[Warehouse]:
@@ -62,7 +68,7 @@ def list_inventory_transactions(
 
 
 def derive_stock_from_ledger(*, company_code: str, product_id, warehouse_id) -> dict[str, Decimal]:
-    """Compute on_hand, reserved, and available directly by summing InventoryTransaction rows."""
+    """Compute on_hand, reserved, available, and inventory_value from InventoryTransaction."""
     agg = InventoryTransaction.objects.filter(
         company_code=company_code,
         product_id=product_id,
@@ -70,6 +76,17 @@ def derive_stock_from_ledger(*, company_code: str, product_id, warehouse_id) -> 
     ).aggregate(
         on_hand=Coalesce(Sum("quantity_delta"), Decimal("0.0000")),
         reserved=Coalesce(Sum("reserved_delta"), Decimal("0.0000")),
+        value=Coalesce(
+            Sum(
+                Case(
+                    When(quantity_delta__gt=0, then=F("total_cost")),
+                    When(quantity_delta__lt=0, then=-F("total_cost")),
+                    default=Decimal("0.00"),
+                    output_field=DecimalField(max_digits=14, decimal_places=2),
+                )
+            ),
+            Decimal("0.00"),
+        ),
     )
     on_hand = agg["on_hand"]
     reserved = agg["reserved"]
@@ -77,6 +94,40 @@ def derive_stock_from_ledger(*, company_code: str, product_id, warehouse_id) -> 
         "quantity_on_hand": on_hand,
         "quantity_reserved": reserved,
         "quantity_available": on_hand - reserved,
+        "inventory_value": agg["value"],
+    }
+
+
+def get_inventory_valuation_totals(*, company_code: str) -> dict[str, Decimal]:
+    """Return StockBalance and InventoryTransaction total values split by product category."""
+    raw_agg = StockBalance.objects.filter(
+        company_code=company_code,
+        product__product_type__in=[ProductType.RAW_MATERIAL, ProductType.COMPONENT],
+    ).aggregate(total=Coalesce(Sum("inventory_value"), Decimal("0.00")))
+    fg_agg = StockBalance.objects.filter(
+        company_code=company_code,
+        product__product_type=ProductType.FINISHED_GOOD,
+    ).aggregate(total=Coalesce(Sum("inventory_value"), Decimal("0.00")))
+    tx_agg = InventoryTransaction.objects.filter(company_code=company_code).aggregate(
+        total=Coalesce(
+            Sum(
+                Case(
+                    When(quantity_delta__gt=0, then=F("total_cost")),
+                    When(quantity_delta__lt=0, then=-F("total_cost")),
+                    default=Decimal("0.00"),
+                    output_field=DecimalField(max_digits=14, decimal_places=2),
+                )
+            ),
+            Decimal("0.00"),
+        )
+    )
+    raw_val = raw_agg["total"]
+    fg_val = fg_agg["total"]
+    return {
+        "raw_value": raw_val,
+        "finished_goods_value": fg_val,
+        "total_value": raw_val + fg_val,
+        "ledger_tx_total_value": tx_agg["total"],
     }
 
 

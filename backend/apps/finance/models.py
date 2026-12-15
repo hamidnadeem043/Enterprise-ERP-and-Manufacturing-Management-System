@@ -33,8 +33,10 @@ class AccountCode(models.TextChoices):
     FINISHED_GOODS_INVENTORY = "1210", "Finished Goods Inventory"
     GRNI = "2000", "Goods Received Not Invoiced"
     SALES_TAX_PAYABLE = "2100", "Sales Tax Payable"
+    OPENING_BALANCE_EQUITY = "3000", "Opening Balance Equity"
     REVENUE = "4000", "Revenue"
     COGS = "5000", "Cost of Goods Sold"
+    INVENTORY_ADJUSTMENT = "5100", "Inventory Adjustment"
 
 
 class AccountingPeriodStatus(models.TextChoices):

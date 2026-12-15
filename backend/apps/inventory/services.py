@@ -391,6 +391,19 @@ def record_stock_receipt(
             reference_id=reference_id,
             notes=notes,
         )
+        if reference_type not in ("procurement.GoodsReceipt", "manufacturing.WorkOrder"):
+            from apps.finance.services import post_inventory_receipt_journal
+
+            post_inventory_receipt_journal(
+                actor=actor,
+                tx_id=tx.id,
+                sku=product.sku,
+                warehouse_code=warehouse.code,
+                product_type=product.product_type,
+                amount=tx.total_cost,
+                notes=notes,
+                request=request,
+            )
         record_audit_event(
             action="inventory.stock_received",
             target_type="inventory.StockBalance",
@@ -484,17 +497,32 @@ def issue_stock(
         tx_type = TransactionType.ISSUE
         reserved_delta = Decimal("0.0000")
 
-    return _post_ledger_movement(
-        actor=actor,
-        product=product,
-        warehouse=warehouse,
-        transaction_type=tx_type,
-        quantity_delta=-quantity,
-        reserved_delta=reserved_delta,
-        reference_type=reference_type,
-        reference_id=reference_id,
-        notes=notes,
-    )
+    with transaction.atomic():
+        tx, balance = _post_ledger_movement(
+            actor=actor,
+            product=product,
+            warehouse=warehouse,
+            transaction_type=tx_type,
+            quantity_delta=-quantity,
+            reserved_delta=reserved_delta,
+            reference_type=reference_type,
+            reference_id=reference_id,
+            notes=notes,
+        )
+        if reference_type not in ("sales.SalesOrder", "manufacturing.WorkOrder"):
+            from apps.finance.services import post_inventory_adjustment_journal
+
+            post_inventory_adjustment_journal(
+                actor=actor,
+                tx_id=tx.id,
+                sku=product.sku,
+                warehouse_code=warehouse.code,
+                product_type=product.product_type,
+                quantity_delta=-quantity,
+                amount=tx.total_cost,
+                notes=notes or "Direct inventory issue",
+            )
+        return tx, balance
 
 
 def _post_batch_movements(
@@ -688,6 +716,19 @@ def adjust_stock(
             reserved_delta=Decimal("0.0000"),
             reference_type="inventory.Adjustment",
             notes=notes.strip(),
+        )
+        from apps.finance.services import post_inventory_adjustment_journal
+
+        post_inventory_adjustment_journal(
+            actor=actor,
+            tx_id=tx.id,
+            sku=product.sku,
+            warehouse_code=warehouse.code,
+            product_type=product.product_type,
+            quantity_delta=quantity_delta,
+            amount=tx.total_cost,
+            notes=notes.strip(),
+            request=request,
         )
         record_audit_event(
             action="inventory.stock_adjusted",

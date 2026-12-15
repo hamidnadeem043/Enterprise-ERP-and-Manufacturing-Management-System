@@ -14,6 +14,7 @@ from apps.inventory.models import (
     Product,
     ProductType,
     StockBalance,
+    TransactionType,
     Warehouse,
 )
 from apps.inventory.selectors import derive_stock_from_ledger
@@ -426,3 +427,30 @@ def test_moving_weighted_average_cost_across_receipts_and_issues_with_rounding(
     assert tx5.total_cost == Decimal("57.05")
     assert bal.inventory_value == Decimal("0.00")
     assert bal.average_unit_cost == Decimal("0.0000")
+
+
+@pytest.mark.django_db
+def test_inventory_selectors_filter_parameters(warehouse_and_product):
+    """Exercise filter branches across products, stock, and inventory transactions."""
+    wh_user, wh, prod = warehouse_and_product
+    record_stock_receipt(actor=wh_user, product=prod, warehouse=wh, quantity=Decimal("4.0000"))
+
+    client = APIClient()
+    client.force_authenticate(user=wh_user)
+
+    prods = client.get(f"/api/v1/inventory/products/?product_type={ProductType.RAW_MATERIAL}")
+    assert prods.status_code == 200
+    assert len(prods.json()["results"]) == 1
+
+    stock = client.get(
+        f"/api/v1/inventory/stock/?product_id={prod.id}&warehouse_id={wh.id}"
+    )
+    assert stock.status_code == 200
+    assert len(stock.json()["results"]) == 1
+
+    txs = client.get(
+        f"/api/v1/inventory/transactions/?product_id={prod.id}"
+        f"&warehouse_id={wh.id}&transaction_type={TransactionType.RECEIPT}"
+    )
+    assert txs.status_code == 200
+    assert len(txs.json()["results"]) == 1

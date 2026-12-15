@@ -6,6 +6,8 @@ import uuid
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Sum
+from django.db.models.functions import Coalesce
 from django.http import HttpRequest
 from django.utils import timezone
 from rest_framework import status
@@ -24,6 +26,7 @@ from apps.finance.models import (
     NormalBalance,
 )
 from apps.inventory.models import ProductType
+from apps.inventory.selectors import get_inventory_valuation_totals
 
 MONEY_QUANTUM = Decimal("0.01")
 
@@ -65,6 +68,12 @@ DEFAULT_CHART_OF_ACCOUNTS: tuple[dict, ...] = (
         "normal_balance": NormalBalance.CREDIT,
     },
     {
+        "code": AccountCode.OPENING_BALANCE_EQUITY,
+        "name": "Opening Balance Equity",
+        "account_type": AccountType.EQUITY,
+        "normal_balance": NormalBalance.CREDIT,
+    },
+    {
         "code": AccountCode.REVENUE,
         "name": "Revenue",
         "account_type": AccountType.REVENUE,
@@ -73,6 +82,12 @@ DEFAULT_CHART_OF_ACCOUNTS: tuple[dict, ...] = (
     {
         "code": AccountCode.COGS,
         "name": "Cost of Goods Sold",
+        "account_type": AccountType.EXPENSE,
+        "normal_balance": NormalBalance.DEBIT,
+    },
+    {
+        "code": AccountCode.INVENTORY_ADJUSTMENT,
+        "name": "Inventory Adjustment",
         "account_type": AccountType.EXPENSE,
         "normal_balance": NormalBalance.DEBIT,
     },
@@ -683,3 +698,159 @@ def post_sales_dispatch_journal(
             request=request,
         )
         return entry
+
+
+def post_inventory_receipt_journal(
+    *,
+    actor,
+    tx_id,
+    sku: str,
+    warehouse_code: str,
+    product_type: str,
+    amount: Decimal,
+    notes: str = "",
+    request: HttpRequest | None = None,
+) -> JournalEntry | None:
+    """Post direct/opening receipt: DR Inventory (1200/1210), CR Opening Balance Equity (3000)."""
+    rounded = _round_money(amount)
+    with transaction.atomic():
+        effective_date = timezone.localdate()
+        _resolve_open_period_for_posting(
+            company_code=actor.company_code,
+            entry_date=effective_date,
+        )
+        if rounded <= Decimal("0.00"):
+            return None
+        inv_account = _inventory_account_code_for_product_type(product_type)
+        detail = f"{sku}@{warehouse_code}" + (f" ({notes})" if notes else "")
+        entry, _ = post_automatic_journal_entry(
+            actor=actor,
+            source_type="inventory.InventoryTransaction",
+            source_id=str(tx_id),
+            event="manual_receipt",
+            description=f"Inventory opening/manual receipt: {detail}"[:255],
+            entry_date=effective_date,
+            lines=[
+                {
+                    "account_code": inv_account,
+                    "debit": rounded,
+                    "credit": Decimal("0.00"),
+                    "description": f"Inventory receipt {sku}@{warehouse_code}",
+                },
+                {
+                    "account_code": AccountCode.OPENING_BALANCE_EQUITY,
+                    "debit": Decimal("0.00"),
+                    "credit": rounded,
+                    "description": f"Opening balance equity offset {sku}@{warehouse_code}",
+                },
+            ],
+            request=request,
+        )
+        return entry
+
+
+def post_inventory_adjustment_journal(
+    *,
+    actor,
+    tx_id,
+    sku: str,
+    warehouse_code: str,
+    product_type: str,
+    quantity_delta: Decimal,
+    amount: Decimal,
+    notes: str = "",
+    request: HttpRequest | None = None,
+) -> JournalEntry | None:
+    """Post inventory adjustment/issue: +delta DR Inv / CR 5100; -delta DR 5100 / CR Inv."""
+    rounded = _round_money(amount)
+    with transaction.atomic():
+        effective_date = timezone.localdate()
+        _resolve_open_period_for_posting(
+            company_code=actor.company_code,
+            entry_date=effective_date,
+        )
+        if rounded <= Decimal("0.00"):
+            return None
+        inv_account = _inventory_account_code_for_product_type(product_type)
+        if quantity_delta > Decimal("0"):
+            lines = [
+                {
+                    "account_code": inv_account,
+                    "debit": rounded,
+                    "credit": Decimal("0.00"),
+                    "description": f"Positive inventory adjustment {sku}@{warehouse_code}",
+                },
+                {
+                    "account_code": AccountCode.INVENTORY_ADJUSTMENT,
+                    "debit": Decimal("0.00"),
+                    "credit": rounded,
+                    "description": f"Inventory adjustment offset {sku}@{warehouse_code}",
+                },
+            ]
+        else:
+            lines = [
+                {
+                    "account_code": AccountCode.INVENTORY_ADJUSTMENT,
+                    "debit": rounded,
+                    "credit": Decimal("0.00"),
+                    "description": f"Negative inventory adjustment {sku}@{warehouse_code}",
+                },
+                {
+                    "account_code": inv_account,
+                    "debit": Decimal("0.00"),
+                    "credit": rounded,
+                    "description": f"Inventory reduction {sku}@{warehouse_code}",
+                },
+            ]
+        entry, _ = post_automatic_journal_entry(
+            actor=actor,
+            source_type="inventory.InventoryTransaction",
+            source_id=str(tx_id),
+            event="stock_adjustment",
+            description=f"Inventory adjustment {sku}@{warehouse_code}: {notes}".strip()[:255],
+            entry_date=effective_date,
+            lines=lines,
+            request=request,
+        )
+        return entry
+
+
+def reconcile_inventory_subledger_to_gl(*, company_code: str) -> dict:
+    """Compare StockBalance & InventoryTransaction sub-ledger value against GL inventory."""
+    subledger = get_inventory_valuation_totals(company_code=company_code)
+
+    posted_lines = JournalLine.objects.filter(
+        entry__company_code=company_code,
+        entry__status=JournalEntryStatus.POSTED,
+        account__code__in=[
+            AccountCode.RAW_MATERIAL_INVENTORY,
+            AccountCode.FINISHED_GOODS_INVENTORY,
+        ],
+    ).values("account__code").annotate(
+        total_debit=Coalesce(Sum("debit"), Decimal("0.00")),
+        total_credit=Coalesce(Sum("credit"), Decimal("0.00")),
+    )
+    gl_by_code = {
+        row["account__code"]: _round_money(row["total_debit"] - row["total_credit"])
+        for row in posted_lines
+    }
+    gl_raw = gl_by_code.get(AccountCode.RAW_MATERIAL_INVENTORY, Decimal("0.00"))
+    gl_fg = gl_by_code.get(AccountCode.FINISHED_GOODS_INVENTORY, Decimal("0.00"))
+    gl_total = _round_money(gl_raw + gl_fg)
+
+    return {
+        "subledger_raw_value": subledger["raw_value"],
+        "subledger_finished_goods_value": subledger["finished_goods_value"],
+        "subledger_total_value": subledger["total_value"],
+        "ledger_tx_total_value": subledger["ledger_tx_total_value"],
+        "gl_raw_inventory_balance": gl_raw,
+        "gl_finished_goods_inventory_balance": gl_fg,
+        "gl_total_inventory_balance": gl_total,
+        "variance": _round_money(subledger["total_value"] - gl_total),
+        "is_reconciled": (
+            subledger["raw_value"] == gl_raw
+            and subledger["finished_goods_value"] == gl_fg
+            and subledger["total_value"] == gl_total
+            and subledger["total_value"] == subledger["ledger_tx_total_value"]
+        ),
+    }

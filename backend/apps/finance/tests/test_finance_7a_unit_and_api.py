@@ -32,11 +32,18 @@ from apps.finance.services import (
     create_accounting_period,
     ensure_default_chart_of_accounts,
     post_automatic_journal_entry,
+    reconcile_inventory_subledger_to_gl,
     reopen_accounting_period,
     reverse_journal_entry,
 )
 from apps.inventory.models import ProductType, StockBalance
-from apps.inventory.services import create_product, create_warehouse, record_stock_receipt
+from apps.inventory.selectors import derive_stock_from_ledger
+from apps.inventory.services import (
+    adjust_stock,
+    create_product,
+    create_warehouse,
+    record_stock_receipt,
+)
 from apps.manufacturing.models import WorkOrderStatus
 from apps.manufacturing.services import (
     create_bom,
@@ -131,7 +138,7 @@ def finance_setup(db):
 def test_chart_of_accounts_seeding_is_idempotent_with_types_and_normal_balances(finance_setup):
     ensure_default_chart_of_accounts(company_code="DEFAULT")
     accounts = {a.code: a for a in Account.objects.filter(company_code="DEFAULT")}
-    assert len(accounts) == 8
+    assert len(accounts) == 10
 
     expected = {
         AccountCode.CASH: (AccountType.ASSET, NormalBalance.DEBIT),
@@ -140,8 +147,10 @@ def test_chart_of_accounts_seeding_is_idempotent_with_types_and_normal_balances(
         AccountCode.FINISHED_GOODS_INVENTORY: (AccountType.ASSET, NormalBalance.DEBIT),
         AccountCode.GRNI: (AccountType.LIABILITY, NormalBalance.CREDIT),
         AccountCode.SALES_TAX_PAYABLE: (AccountType.LIABILITY, NormalBalance.CREDIT),
+        AccountCode.OPENING_BALANCE_EQUITY: (AccountType.EQUITY, NormalBalance.CREDIT),
         AccountCode.REVENUE: (AccountType.REVENUE, NormalBalance.CREDIT),
         AccountCode.COGS: (AccountType.EXPENSE, NormalBalance.DEBIT),
+        AccountCode.INVENTORY_ADJUSTMENT: (AccountType.EXPENSE, NormalBalance.DEBIT),
     }
     for code, (acc_type, normal) in expected.items():
         assert accounts[code].account_type == acc_type
@@ -524,3 +533,174 @@ def test_finance_permission_direct_and_api_period_creation(finance_setup):
         format="json",
     )
     assert create_resp.status_code == 201
+
+
+@pytest.mark.django_db
+def test_inventory_subledger_reconciles_to_gl_across_receipts_adjustments_prod_dispatch(
+    finance_setup,
+):
+    """Every stock-mutating path posts to GL atomically and reconciles to the cent."""
+    wh = finance_setup["warehouse"]
+    oak = finance_setup["oak"]
+    chair = finance_setup["chair"]
+    supplier = finance_setup["supplier"]
+    customer = finance_setup["customer"]
+    wh_user = finance_setup["wh_user"]
+    proc_user = finance_setup["proc_user"]
+    mgr_user = finance_setup["manager_user"]
+    prod_user = finance_setup["prod_user"]
+    sales_user = finance_setup["sales_user"]
+
+    # 1. Direct manual receipt via API -> DR 1200 Raw Inv, CR 3000 Opening Balance Equity.
+    wh_client = APIClient()
+    wh_client.force_authenticate(user=wh_user)
+    manual_rcpt = wh_client.post(
+        "/api/v1/inventory/receipts/",
+        {
+            "product_id": str(oak.id),
+            "warehouse_id": str(wh.id),
+            "quantity": "2.0000",
+            "unit_cost": "19.5000",
+            "notes": "Opening shelf stock",
+        },
+        format="json",
+    )
+    assert manual_rcpt.status_code == 201
+    manual_tx_id = manual_rcpt.json()["transaction"]["id"]
+    manual_je = JournalEntry.objects.get(
+        source_type="inventory.InventoryTransaction",
+        source_id=manual_tx_id,
+        event="manual_receipt",
+    )
+    m_lines = {ln.account.code: (ln.debit, ln.credit) for ln in manual_je.lines.all()}
+    assert m_lines[AccountCode.RAW_MATERIAL_INVENTORY] == (Decimal("39.00"), Decimal("0.00"))
+    assert m_lines[AccountCode.OPENING_BALANCE_EQUITY] == (Decimal("0.00"), Decimal("39.00"))
+
+    # 2. Purchase Order goods receipt at a different price -> moving avg + DR 1200 / CR 2000.
+    po = create_purchase_order(
+        actor=proc_user,
+        supplier_id=supplier.id,
+        warehouse_id=wh.id,
+        lines=[
+            {"product_id": oak.id, "quantity_ordered": Decimal("6.0000"), "unit_cost": "25.0000"}
+        ],
+    )
+    issue_purchase_order(actor=mgr_user, purchase_order=po)
+    receive_purchase_order(
+        actor=wh_user,
+        purchase_order=po,
+        idempotency_key="recon-gr-1",
+        receipt_number="GR-RECON-001",
+        lines=[{"po_line_id": po.lines.first().id, "quantity_received": "6.0000"}],
+    )
+
+    # 3. Positive and negative stock adjustments -> CR/DR 5100 Inventory Adjustment.
+    pos_adj_tx, _ = adjust_stock(
+        actor=wh_user, product=oak, warehouse=wh, quantity_delta=Decimal("1.0000"),
+        notes="Found 1 plank during cycle count",
+    )
+    pos_je = JournalEntry.objects.get(
+        source_type="inventory.InventoryTransaction",
+        source_id=str(pos_adj_tx.id),
+        event="stock_adjustment",
+    )
+    assert {ln.account.code: (ln.debit, ln.credit) for ln in pos_je.lines.all()}[
+        AccountCode.INVENTORY_ADJUSTMENT
+    ] == (Decimal("0.00"), pos_adj_tx.total_cost)
+
+    neg_adj_tx, _ = adjust_stock(
+        actor=wh_user, product=oak, warehouse=wh, quantity_delta=Decimal("-1.0000"),
+        notes="Damaged plank write-off",
+    )
+    neg_je = JournalEntry.objects.get(
+        source_type="inventory.InventoryTransaction",
+        source_id=str(neg_adj_tx.id),
+        event="stock_adjustment",
+    )
+    assert {ln.account.code: (ln.debit, ln.credit) for ln in neg_je.lines.all()}[
+        AccountCode.INVENTORY_ADJUSTMENT
+    ] == (neg_adj_tx.total_cost, Decimal("0.00"))
+
+    # 4. Partial production -> 2 of 4 chairs (BOM: 2 OAK each -> consumes 4 OAK).
+    create_bom(
+        actor=prod_user,
+        product_id=chair.id,
+        lines=[{"component_id": oak.id, "quantity_per_unit": Decimal("2.0000")}],
+    )
+    wo = create_work_order(
+        actor=prod_user, product_id=chair.id, warehouse_id=wh.id, quantity_planned=Decimal("4.0000")
+    )
+    release_work_order(actor=prod_user, work_order=wo)
+    record_production(
+        actor=prod_user, work_order=wo, quantity_produced=Decimal("2.0000"),
+        idempotency_key="recon-prod-1",
+    )
+
+    # 5. Sales dispatch of 1 chair at moving average cost.
+    _, so_payload, _ = create_sales_order(
+        actor=sales_user,
+        customer_id=customer.id,
+        warehouse_id=wh.id,
+        lines=[{"product_id": chair.id, "quantity": "1.0000"}],
+        idempotency_key="recon-so-1",
+    )
+    from apps.sales.models import SalesOrder
+
+    dispatch_sales_order(actor=wh_user, order=SalesOrder.objects.get(id=so_payload["id"]))
+
+    # Verify StockBalance.inventory_value == derived total_cost & GL matches to the exact cent.
+    for prod in (oak, chair):
+        bal = StockBalance.objects.get(product=prod, warehouse=wh)
+        derived = derive_stock_from_ledger(
+            company_code="DEFAULT", product_id=prod.id, warehouse_id=wh.id
+        )
+        assert bal.inventory_value == derived["inventory_value"]
+
+    recon = reconcile_inventory_subledger_to_gl(company_code="DEFAULT")
+    assert recon["variance"] == Decimal("0.00")
+    assert recon["is_reconciled"] is True
+
+    # Closed period blocks direct receipt & stock adjustment and rolls back cleanly.
+    period = finance_setup["period"]
+    close_accounting_period(actor=finance_setup["finance_user"], period=period)
+    oak_qty_before = StockBalance.objects.get(product=oak, warehouse=wh).quantity_on_hand
+    with pytest.raises(ClosedAccountingPeriodError):
+        record_stock_receipt(actor=wh_user, product=oak, warehouse=wh, quantity=Decimal("1.0000"))
+    with pytest.raises(ClosedAccountingPeriodError):
+        adjust_stock(
+            actor=wh_user, product=oak, warehouse=wh, quantity_delta=Decimal("1.0000"),
+            notes="Should roll back",
+        )
+    assert StockBalance.objects.get(product=oak, warehouse=wh).quantity_on_hand == oak_qty_before
+
+
+@pytest.mark.django_db
+def test_finance_selectors_filter_parameters(finance_setup):
+    """Exercise filter parameters across accounts, periods, and journal-entries endpoints."""
+    fin_client = APIClient()
+    fin_client.force_authenticate(user=finance_setup["finance_user"])
+    period = finance_setup["period"]
+
+    post_automatic_journal_entry(
+        actor=finance_setup["finance_user"],
+        source_type="test.FilterSource",
+        source_id="flt-1",
+        event="flt_event",
+        description="Filter test entry",
+        lines=[
+            {"account_code": AccountCode.CASH, "debit": Decimal("10.00")},
+            {"account_code": AccountCode.REVENUE, "credit": Decimal("10.00")},
+        ],
+    )
+
+    assert (
+        len(fin_client.get("/api/v1/finance/accounts/?account_type=asset").json()["results"]) == 4
+    )
+    assert len(fin_client.get("/api/v1/finance/periods/?status=open").json()["results"]) == 1
+    assert len(fin_client.get("/api/v1/finance/periods/?status=closed").json()["results"]) == 0
+    je_resp = fin_client.get(
+        f"/api/v1/finance/journal-entries/?status=posted&source_type=test.FilterSource"
+        f"&event=flt_event&period_id={period.id}"
+    )
+    assert je_resp.status_code == 200
+    assert len(je_resp.json()["results"]) == 1

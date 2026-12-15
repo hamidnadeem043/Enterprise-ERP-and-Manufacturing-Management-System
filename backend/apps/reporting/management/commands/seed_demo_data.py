@@ -190,6 +190,19 @@ class Command(BaseCommand):
             )
 
         with transaction.atomic():
+            accounts_by_code = ensure_default_chart_of_accounts(company_code=actor.company_code)
+            today = timezone.localdate()
+            period_created = False
+            if not list_accounting_periods(company_code=actor.company_code).exists():
+                last_day = calendar.monthrange(today.year, today.month)[1]
+                create_accounting_period(
+                    actor=actor,
+                    name=f"{today.year:04d}-{today.month:02d}",
+                    start_date=date(today.year, today.month, 1),
+                    end_date=date(today.year, today.month, last_day),
+                )
+                period_created = True
+
             warehouse = (
                 list_warehouses(company_code=actor.company_code)
                 .filter(code=SEED_WAREHOUSE["code"])
@@ -285,19 +298,6 @@ class Command(BaseCommand):
                         ],
                     )
                     created_boms += 1
-
-            accounts_by_code = ensure_default_chart_of_accounts(company_code=actor.company_code)
-            today = timezone.localdate()
-            period_created = False
-            if not list_accounting_periods(company_code=actor.company_code).exists():
-                last_day = calendar.monthrange(today.year, today.month)[1]
-                create_accounting_period(
-                    actor=actor,
-                    name=f"{today.year:04d}-{today.month:02d}",
-                    start_date=date(today.year, today.month, 1),
-                    end_date=date(today.year, today.month, last_day),
-                )
-                period_created = True
 
         self.stdout.write(
             self.style.SUCCESS(

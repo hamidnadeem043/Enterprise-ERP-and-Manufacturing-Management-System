@@ -37,7 +37,7 @@ def test_seed_demo_data_is_idempotent_across_repeated_runs():
     assert Supplier.objects.count() == 3
     assert Customer.objects.count() == 2
     assert BillOfMaterials.objects.filter(is_active=True).count() == 2
-    assert Account.objects.count() == 8
+    assert Account.objects.count() == 10
     assert AccountingPeriod.objects.count() == 1
 
     oak_plank = Product.objects.get(sku="OAK-PLANK-8FT")
@@ -52,7 +52,7 @@ def test_seed_demo_data_is_idempotent_across_repeated_runs():
     assert Supplier.objects.count() == 3
     assert Customer.objects.count() == 2
     assert BillOfMaterials.objects.count() == 2
-    assert Account.objects.count() == 8
+    assert Account.objects.count() == 10
     assert AccountingPeriod.objects.count() == 1
     assert StockBalance.objects.get(product=oak_plank, warehouse=wh).quantity_on_hand == bal_before
     assert User.objects.filter(role=UserRole.ADMIN).count() == 1
