@@ -1,5 +1,6 @@
 """Base Django settings shared across all environments."""
 from datetime import timedelta
+from decimal import Decimal
 import os
 from pathlib import Path
 
@@ -232,6 +233,7 @@ SPECTACULAR_SETTINGS = {
 # --- Domain Configuration (MVP: single company, single currency) ---
 ERP_COMPANY_NAME = get_env("ERP_COMPANY_NAME", default="Apex Timber & Furniture Works")
 ERP_BASE_CURRENCY = get_env("ERP_BASE_CURRENCY", default="USD")
+ERP_DEFAULT_TAX_RATE = Decimal(get_env("ERP_DEFAULT_TAX_RATE", default="0.00"))
 
 # --- Observability ---
 METRICS_AUTH_TOKEN = get_env("METRICS_AUTH_TOKEN", default="")
