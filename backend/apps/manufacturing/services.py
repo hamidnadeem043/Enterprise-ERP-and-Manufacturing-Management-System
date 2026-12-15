@@ -14,6 +14,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.renderers import JSONRenderer
 
 from apps.audit.services import record_audit_event
+from apps.finance.services import post_production_journal
 from apps.inventory.models import ProductType
 from apps.inventory.selectors import list_products, list_warehouses
 from apps.inventory.services import (
@@ -49,6 +50,7 @@ ALLOWED_WO_TRANSITIONS: dict[str, set[str]] = {
     WorkOrderStatus.IN_PROGRESS: {
         WorkOrderStatus.IN_PROGRESS,
         WorkOrderStatus.COMPLETED,
+        WorkOrderStatus.CANCELLED,
     },
     WorkOrderStatus.COMPLETED: set(),
     WorkOrderStatus.CANCELLED: set(),
@@ -650,14 +652,21 @@ def record_production(
                 comp.quantity_reserved -= consume_qty
                 comp.save(update_fields=["quantity_consumed", "quantity_reserved"])
 
+        issue_results = []
         if consume_items:
-            issue_reserved_stock_batch(
+            issue_results = issue_reserved_stock_batch(
                 actor=actor,
                 items=consume_items,
                 reference_type="manufacturing.WorkOrder",
                 reference_id=str(locked_wo.id),
                 notes=f"Consumed for {locked_wo.work_order_number}",
             )
+
+        actual_gl_cost = sum(
+            (tx.total_cost for tx, _ in issue_results), Decimal("0.00")
+        )
+        if issue_results and actual_gl_cost > Decimal("0.00"):
+            run_consumed_cost = actual_gl_cost.quantize(COST_QUANTUM, rounding=ROUND_HALF_UP)
 
         unit_cost_computed = (run_consumed_cost / quantity_produced).quantize(
             COST_QUANTUM, rounding=ROUND_HALF_UP
@@ -669,9 +678,18 @@ def record_production(
             warehouse=locked_wo.warehouse,
             quantity=quantity_produced,
             unit_cost=unit_cost_computed,
+            total_cost=actual_gl_cost,
             reference_type="manufacturing.WorkOrder",
             reference_id=str(locked_wo.id),
             notes=f"Produced by {locked_wo.work_order_number}",
+            request=request,
+        )
+
+        post_production_journal(
+            actor=actor,
+            production_record_id=record.id,
+            work_order_number=locked_wo.work_order_number,
+            amount=actual_gl_cost,
             request=request,
         )
 
@@ -822,7 +840,7 @@ def cancel_work_order(
     reason: str = "",
     request: HttpRequest | None = None,
 ) -> WorkOrder:
-    """Cancel a PLANNED or RELEASED work order, releasing any component reservations."""
+    """Cancel a PLANNED, RELEASED, or IN_PROGRESS work order, releasing unconsumed reservations."""
     with transaction.atomic():
         locked = WorkOrder.objects.select_for_update().get(pk=work_order.pk)
         _validate_wo_transition(
@@ -830,7 +848,7 @@ def cancel_work_order(
             target_status=WorkOrderStatus.CANCELLED,
         )
         before_status = locked.status
-        if before_status == WorkOrderStatus.RELEASED:
+        if before_status in (WorkOrderStatus.RELEASED, WorkOrderStatus.IN_PROGRESS):
             components = list(
                 WorkOrderComponent.objects.select_for_update()
                 .filter(work_order=locked)

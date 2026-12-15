@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.renderers import JSONRenderer
 
 from apps.audit.services import record_audit_event
+from apps.finance.services import post_goods_receipt_journal
 from apps.inventory.selectors import list_products, list_stock_balances, list_warehouses
 from apps.inventory.services import record_stock_receipt
 from apps.procurement.models import (
@@ -834,6 +835,7 @@ def receive_purchase_order(
         }
 
         receipt_lines: list[GoodsReceiptLine] = []
+        receipt_total_cost = Decimal("0.00")
         for item in lines:
             po_line = po_lines_by_id.get(item["po_line_id"])
             if po_line is None:
@@ -860,6 +862,7 @@ def receive_purchase_order(
                 notes=f"Receipt {receipt.receipt_number} for {locked_po.po_number}",
                 request=request,
             )
+            receipt_total_cost += inv_tx.total_cost
             po_line.quantity_received += qty
             po_line.save(update_fields=["quantity_received"])
 
@@ -888,6 +891,14 @@ def receive_purchase_order(
         _validate_po_transition(current_status=before_status, target_status=target_status)
         locked_po.status = target_status
         locked_po.save(update_fields=["status", "updated_at"])
+
+        post_goods_receipt_journal(
+            actor=actor,
+            receipt_id=receipt.id,
+            receipt_number=receipt.receipt_number,
+            amount=receipt_total_cost,
+            request=request,
+        )
 
         record_audit_event(
             action="procurement.goods_received",

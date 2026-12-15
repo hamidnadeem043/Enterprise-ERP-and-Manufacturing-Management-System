@@ -105,11 +105,7 @@ def test_competing_work_order_releases_never_over_reserve_components():
     assert derived["quantity_reserved"] == Decimal("6.0000")
 
 
-@pytest.mark.postgres
-@pytest.mark.django_db(transaction=True)
-def test_competing_work_order_releases_fail_without_locking():
-    """Removing row locks allows competing work order releases to over-reserve / corrupt stock."""
-    assert connection.vendor == "postgresql"
+def _run_contending_releases_with_read_barrier(*, use_for_update: bool):
     user, wh, oak, chair = _seed_mfg_concurrency_data(oak_qty=Decimal("10.0000"))
     wos = [
         create_work_order(
@@ -125,19 +121,20 @@ def test_competing_work_order_releases_fail_without_locking():
     barrier = threading.Barrier(len(wos))
     read_barrier = threading.Barrier(len(wos))
 
-    def unlocked_balance(*, company_code: str, product, warehouse) -> StockBalance:
-        bal = StockBalance.objects.get(
+    def instrumented_balance(*, company_code: str, product, warehouse) -> StockBalance:
+        qs = StockBalance.objects.select_for_update() if use_for_update else StockBalance.objects
+        bal = qs.get(
             company_code=company_code,
             product=product,
             warehouse=warehouse,
         )
         try:
-            read_barrier.wait(timeout=3)
+            read_barrier.wait(timeout=1)
         except threading.BrokenBarrierError:
             pass
         return bal
 
-    def try_unlocked_release(wo) -> str:
+    def try_release(wo) -> str:
         connections.close_all()
         try:
             barrier.wait(timeout=10)
@@ -150,14 +147,35 @@ def test_competing_work_order_releases_fail_without_locking():
         finally:
             connections.close_all()
 
-    with patch("apps.inventory.services._lock_stock_balance", side_effect=unlocked_balance):
+    with patch("apps.inventory.services._lock_stock_balance", side_effect=instrumented_balance):
         with ThreadPoolExecutor(max_workers=len(wos)) as pool:
-            results = list(pool.map(try_unlocked_release, wos))
+            results = list(pool.map(try_release, wos))
 
     bal = StockBalance.objects.get(product=oak, warehouse=wh)
     derived = derive_stock_from_ledger(
         company_code="DEFAULT", product_id=oak.id, warehouse_id=wh.id
     )
+    return results, bal, derived
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_competing_work_order_releases_hold_with_read_barrier_when_locked():
+    """With FOR UPDATE active, the same read barrier still serializes safely (no oversell)."""
+    assert connection.vendor == "postgresql"
+    results, bal, derived = _run_contending_releases_with_read_barrier(use_for_update=True)
+    assert results.count("released") == 1
+    assert results.count("shortage") == 5
+    assert bal.quantity_reserved == Decimal("6.0000")
+    assert derived["quantity_reserved"] == Decimal("6.0000")
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_competing_work_order_releases_fail_without_locking():
+    """Removing row locks under the exact same barrier allows over-reservation/corruption."""
+    assert connection.vendor == "postgresql"
+    results, bal, derived = _run_contending_releases_with_read_barrier(use_for_update=False)
     oversold = results.count("released") > 1
     corrupted = derived["quantity_reserved"] != bal.quantity_reserved
     assert oversold or corrupted or derived["quantity_reserved"] > Decimal("10.0000")

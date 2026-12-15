@@ -513,3 +513,136 @@ def test_manufacturing_permission_direct_object_and_method_guards(mfg_setup):
         is False
     )
     assert perm.has_object_permission(unsafe_req, SimpleNamespace(), bom) is False
+
+
+@pytest.mark.django_db
+def test_cancel_work_order_after_partial_production_releases_only_unconsumed_remainder(mfg_setup):
+    prod_user = mfg_setup["prod_user"]
+    wh = mfg_setup["warehouse"]
+    oak = mfg_setup["oak"]
+    screws = mfg_setup["screws"]
+    chair = mfg_setup["chair"]
+
+    create_bom(
+        actor=prod_user,
+        product_id=chair.id,
+        lines=[
+            {"component_id": oak.id, "quantity_per_unit": Decimal("3.0000")},
+            {"component_id": screws.id, "quantity_per_unit": Decimal("2.0000")},
+        ],
+    )
+    client = APIClient()
+    client.force_authenticate(user=prod_user)
+
+    wo_id = client.post(
+        "/api/v1/manufacturing/work-orders/",
+        {"product_id": str(chair.id), "warehouse_id": str(wh.id), "quantity_planned": "4.0000"},
+        format="json",
+    ).json()["id"]
+    client.post(f"/api/v1/manufacturing/work-orders/{wo_id}/release/", {}, format="json")
+
+    # Opening stock: 30 oak, 10 screws. Reserved: 12 oak, 8 screws.
+    # Produce 1 of 4 -> consumes 3 oak, 2 screws; unconsumed remainder reserved: 9 oak, 6 screws.
+    p1 = client.post(
+        f"/api/v1/manufacturing/work-orders/{wo_id}/produce/",
+        {"quantity_produced": "1.0000", "notes": "Partial run"},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="cancel-partial-1",
+    )
+    assert p1.status_code == 201
+    assert StockBalance.objects.get(product=oak, warehouse=wh).quantity_reserved == Decimal(
+        "9.0000"
+    )
+    assert StockBalance.objects.get(product=screws, warehouse=wh).quantity_reserved == Decimal(
+        "6.0000"
+    )
+
+    cancel_resp = client.post(
+        f"/api/v1/manufacturing/work-orders/{wo_id}/cancel/",
+        {"reason": "Stop after 1 unit"},
+        format="json",
+    )
+    assert cancel_resp.status_code == 200
+    assert cancel_resp.json()["status"] == WorkOrderStatus.CANCELLED
+
+    oak_bal = StockBalance.objects.get(product=oak, warehouse=wh)
+    screws_bal = StockBalance.objects.get(product=screws, warehouse=wh)
+    chair_bal = StockBalance.objects.get(product=chair, warehouse=wh)
+    assert oak_bal.quantity_on_hand == Decimal("27.0000")
+    assert oak_bal.quantity_reserved == Decimal("0.0000")
+    assert oak_bal.quantity_available == Decimal("27.0000")
+    assert screws_bal.quantity_on_hand == Decimal("8.0000")
+    assert screws_bal.quantity_reserved == Decimal("0.0000")
+    assert chair_bal.quantity_on_hand == Decimal("1.0000")
+
+    release_txs = InventoryTransaction.objects.filter(
+        reference_type="manufacturing.WorkOrder",
+        reference_id=wo_id,
+        transaction_type=TransactionType.RELEASE,
+    )
+    released_totals = {tx.product_id: -tx.reserved_delta for tx in release_txs}
+    assert released_totals[oak.id] == Decimal("9.0000")
+    assert released_totals[screws.id] == Decimal("6.0000")
+
+
+@pytest.mark.django_db
+def test_many_partial_production_runs_consume_exact_required_quantity_without_drift(mfg_setup):
+    prod_user = mfg_setup["prod_user"]
+    wh = mfg_setup["warehouse"]
+    oak = mfg_setup["oak"]
+    screws = mfg_setup["screws"]
+    chair = mfg_setup["chair"]
+
+    # Non-evenly-divisible ratios per partial batch: 1.0000 oak & 0.3333 screws over planned 3.0000.
+    create_bom(
+        actor=prod_user,
+        product_id=chair.id,
+        lines=[
+            {"component_id": oak.id, "quantity_per_unit": Decimal("1.0000")},
+            {"component_id": screws.id, "quantity_per_unit": Decimal("0.3333")},
+        ],
+    )
+    client = APIClient()
+    client.force_authenticate(user=prod_user)
+
+    wo_id = client.post(
+        "/api/v1/manufacturing/work-orders/",
+        {"product_id": str(chair.id), "warehouse_id": str(wh.id), "quantity_planned": "3.0000"},
+        format="json",
+    ).json()["id"]
+    client.post(f"/api/v1/manufacturing/work-orders/{wo_id}/release/", {}, format="json")
+
+    # 10 partial runs summing to 3.0000 (none divides evenly by 3).
+    batches = [Decimal("0.3000")] * 9 + [Decimal("0.3000")]
+    for idx, batch_qty in enumerate(batches, start=1):
+        resp = client.post(
+            f"/api/v1/manufacturing/work-orders/{wo_id}/produce/",
+            {"quantity_produced": str(batch_qty), "notes": f"Batch {idx}"},
+            format="json",
+            HTTP_IDEMPOTENCY_KEY=f"drift-check-{idx}",
+        )
+        assert resp.status_code == 201
+
+    wo = WorkOrder.objects.get(id=wo_id)
+    assert wo.status == WorkOrderStatus.COMPLETED
+    assert wo.quantity_produced == Decimal("3.0000")
+
+    comps = {c.component_id: c for c in wo.components.all()}
+    assert comps[oak.id].quantity_consumed == comps[oak.id].quantity_required == Decimal("3.0000")
+    assert comps[oak.id].quantity_reserved == Decimal("0.0000")
+    assert (
+        comps[screws.id].quantity_consumed
+        == comps[screws.id].quantity_required
+        == Decimal("0.9999")
+    )
+    assert comps[screws.id].quantity_reserved == Decimal("0.0000")
+
+    assert StockBalance.objects.get(product=oak, warehouse=wh).quantity_on_hand == Decimal(
+        "27.0000"
+    )
+    assert StockBalance.objects.get(product=screws, warehouse=wh).quantity_on_hand == Decimal(
+        "9.0001"
+    )
+    assert StockBalance.objects.get(product=chair, warehouse=wh).quantity_on_hand == Decimal(
+        "3.0000"
+    )

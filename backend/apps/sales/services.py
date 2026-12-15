@@ -13,6 +13,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.renderers import JSONRenderer
 
 from apps.audit.services import record_audit_event
+from apps.finance.services import post_sales_dispatch_journal
 from apps.inventory.selectors import list_products, list_warehouses
 from apps.inventory.services import (
     issue_reserved_stock_batch,
@@ -481,7 +482,7 @@ def dispatch_sales_order(
 
         lines = list(locked.lines.select_related("product").all())
         items = [(line.product, locked.warehouse, line.quantity) for line in lines]
-        issue_reserved_stock_batch(
+        issue_results = issue_reserved_stock_batch(
             actor=actor,
             items=items,
             reference_type="sales.SalesOrder",
@@ -493,6 +494,14 @@ def dispatch_sales_order(
         locked.status = SalesOrderStatus.DISPATCHED
         locked.dispatched_at = timezone.now()
         locked.save(update_fields=["status", "dispatched_at", "updated_at"])
+
+        post_sales_dispatch_journal(
+            actor=actor,
+            order_id=locked.id,
+            order_number=locked.order_number,
+            dispatched_items=[(tx.product.product_type, tx.total_cost) for tx, _ in issue_results],
+            request=request,
+        )
 
         record_audit_event(
             action="sales.order_dispatched",
