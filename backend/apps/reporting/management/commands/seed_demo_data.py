@@ -1,11 +1,19 @@
 """Idempotent synthetic demo data seeder for a furniture manufacturing factory."""
+import calendar
+from datetime import date
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.accounts.roles import UserRole
+from apps.finance.selectors import list_accounting_periods
+from apps.finance.services import (
+    create_accounting_period,
+    ensure_default_chart_of_accounts,
+)
 from apps.inventory.models import ProductType
 from apps.inventory.selectors import list_products, list_stock_balances, list_warehouses
 from apps.inventory.services import create_product, create_warehouse, record_stock_receipt
@@ -278,10 +286,24 @@ class Command(BaseCommand):
                     )
                     created_boms += 1
 
+            accounts_by_code = ensure_default_chart_of_accounts(company_code=actor.company_code)
+            today = timezone.localdate()
+            period_created = False
+            if not list_accounting_periods(company_code=actor.company_code).exists():
+                last_day = calendar.monthrange(today.year, today.month)[1]
+                create_accounting_period(
+                    actor=actor,
+                    name=f"{today.year:04d}-{today.month:02d}",
+                    start_date=date(today.year, today.month, 1),
+                    end_date=date(today.year, today.month, last_day),
+                )
+                period_created = True
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Demo seed complete (warehouse={warehouse.code}, new_products={created_products}, "
                 f"opening_receipts={seeded_receipts}, new_suppliers={created_suppliers}, "
-                f"new_customers={created_customers}, new_boms={created_boms})."
+                f"new_customers={created_customers}, new_boms={created_boms}, "
+                f"coa_accounts={len(accounts_by_code)}, new_period={period_created})."
             )
         )
