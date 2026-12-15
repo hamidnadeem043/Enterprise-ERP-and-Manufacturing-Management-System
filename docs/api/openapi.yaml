@@ -286,6 +286,259 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuditLog'
           description: ''
+  /api/v1/finance/accounts/:
+    get:
+      operationId: finance_accounts_list
+      description: List Chart of Accounts entries within company scope.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAccountList'
+          description: ''
+  /api/v1/finance/accounts/{id}/:
+    get:
+      operationId: finance_accounts_retrieve
+      description: Retrieve a single GL account within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+          description: ''
+  /api/v1/finance/accounts/seed/:
+    post:
+      operationId: finance_accounts_seed_create
+      description: Idempotently ensure the default Chart of Accounts exists for caller's
+        company.
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+          description: ''
+  /api/v1/finance/journal-entries/:
+    get:
+      operationId: finance_journal_entries_list
+      description: List posted and draft journal entries within company scope.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedJournalEntryList'
+          description: ''
+  /api/v1/finance/journal-entries/{id}/:
+    get:
+      operationId: finance_journal_entries_retrieve
+      description: Retrieve a single journal entry with lines within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+          description: ''
+  /api/v1/finance/journal-entries/{id}/reverse/:
+    post:
+      operationId: finance_journal_entries_reverse_create
+      description: Create a posted reversal entry for an existing posted journal entry.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JournalReverse'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/JournalReverse'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/JournalReverse'
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JournalEntry'
+          description: ''
+  /api/v1/finance/periods/:
+    get:
+      operationId: finance_periods_list
+      description: List accounting periods or create a new open period.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAccountingPeriodList'
+          description: ''
+    post:
+      operationId: finance_periods_create
+      description: List accounting periods or create a new open period.
+      tags:
+      - finance
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountingPeriodCreate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountingPeriodCreate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountingPeriodCreate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPeriod'
+          description: ''
+  /api/v1/finance/periods/{id}/:
+    get:
+      operationId: finance_periods_retrieve
+      description: Retrieve a single accounting period within company scope.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPeriod'
+          description: ''
+  /api/v1/finance/periods/{id}/close/:
+    post:
+      operationId: finance_periods_close_create
+      description: Close an OPEN accounting period (manager or finance role).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPeriod'
+          description: ''
+  /api/v1/finance/periods/{id}/reopen/:
+    post:
+      operationId: finance_periods_reopen_create
+      description: Reopen a CLOSED accounting period (manager or finance role).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - finance
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountingPeriod'
+          description: ''
   /api/v1/inventory/adjustments/:
     post:
       operationId: inventory_adjustments_create
@@ -1658,6 +1911,164 @@ paths:
           description: ''
 components:
   schemas:
+    Account:
+      type: object
+      description: Output serializer for a GL account.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        account_type:
+          allOf:
+          - $ref: '#/components/schemas/AccountTypeEnum'
+          readOnly: true
+        normal_balance:
+          allOf:
+          - $ref: '#/components/schemas/NormalBalanceEnum'
+          readOnly: true
+        is_active:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - account_type
+      - code
+      - company_code
+      - created_at
+      - id
+      - is_active
+      - name
+      - normal_balance
+    AccountTypeEnum:
+      enum:
+      - asset
+      - liability
+      - equity
+      - revenue
+      - expense
+      type: string
+      description: |-
+        * `asset` - Asset
+        * `liability` - Liability
+        * `equity` - Equity
+        * `revenue` - Revenue
+        * `expense` - Expense
+    AccountingPeriod:
+      type: object
+      description: Output serializer for a fiscal accounting period.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        name:
+          type: string
+          readOnly: true
+        start_date:
+          type: string
+          format: date
+          readOnly: true
+        end_date:
+          type: string
+          format: date
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/AccountingPeriodStatusEnum'
+          readOnly: true
+        closed_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        closed_by_username:
+          type: string
+          readOnly: true
+        closed_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        reopened_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        reopened_by_username:
+          type: string
+          readOnly: true
+        reopened_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - closed_at
+      - closed_by
+      - closed_by_username
+      - company_code
+      - created_at
+      - end_date
+      - id
+      - name
+      - reopened_at
+      - reopened_by
+      - reopened_by_username
+      - start_date
+      - status
+      - updated_at
+    AccountingPeriodCreate:
+      type: object
+      description: Input validation for creating an open accounting period.
+      properties:
+        name:
+          type: string
+          maxLength: 32
+          minLength: 2
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+      required:
+      - end_date
+      - name
+      - start_date
+    AccountingPeriodStatusEnum:
+      enum:
+      - open
+      - closed
+      type: string
+      description: |-
+        * `open` - Open
+        * `closed` - Closed
     AuditLog:
       type: object
       description: Serialized view of an immutable audit log entry.
@@ -2158,6 +2569,11 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
           readOnly: true
+        total_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
         currency:
           type: string
           readOnly: true
@@ -2194,10 +2610,182 @@ components:
       - reference_id
       - reference_type
       - reserved_delta
+      - total_cost
       - transaction_type
       - unit_cost
       - warehouse
       - warehouse_code
+    JournalEntry:
+      type: object
+      description: Output serializer for a journal entry header with nested lines.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        company_code:
+          type: string
+          readOnly: true
+          default: DEFAULT
+        entry_number:
+          type: string
+          readOnly: true
+        entry_date:
+          type: string
+          format: date
+          readOnly: true
+        period:
+          type: string
+          format: uuid
+          readOnly: true
+        period_name:
+          type: string
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/JournalEntryStatusEnum'
+          readOnly: true
+        is_manual:
+          type: boolean
+          readOnly: true
+        source_type:
+          type: string
+          readOnly: true
+          default: ''
+        source_id:
+          type: string
+          readOnly: true
+          default: ''
+        event:
+          type: string
+          readOnly: true
+          default: ''
+        description:
+          type: string
+          readOnly: true
+        currency:
+          type: string
+          readOnly: true
+        reversed_entry:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          readOnly: true
+        created_by_username:
+          type: string
+          readOnly: true
+        posted_by:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        posted_by_username:
+          type: string
+          readOnly: true
+        posted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalLine'
+          readOnly: true
+      required:
+      - company_code
+      - created_at
+      - created_by
+      - created_by_username
+      - currency
+      - description
+      - entry_date
+      - entry_number
+      - event
+      - id
+      - is_manual
+      - lines
+      - period
+      - period_name
+      - posted_at
+      - posted_by
+      - posted_by_username
+      - reversed_entry
+      - source_id
+      - source_type
+      - status
+    JournalEntryStatusEnum:
+      enum:
+      - draft
+      - submitted
+      - posted
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `submitted` - Submitted
+        * `posted` - Posted
+    JournalLine:
+      type: object
+      description: Output serializer for a single double-entry journal line.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        line_number:
+          type: integer
+          readOnly: true
+        account:
+          type: string
+          format: uuid
+          readOnly: true
+        account_code:
+          type: string
+          readOnly: true
+        account_name:
+          type: string
+          readOnly: true
+        debit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        credit:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+      required:
+      - account
+      - account_code
+      - account_name
+      - credit
+      - debit
+      - description
+      - id
+      - line_number
+    JournalReverse:
+      type: object
+      description: Input validation for reversing a posted journal entry.
+      properties:
+        reason:
+          type: string
+          default: ''
+          maxLength: 255
+        entry_date:
+          type: string
+          format: date
     LoginRequest:
       type: object
       description: Credentials payload for login.
@@ -2234,6 +2822,60 @@ components:
           type: string
       required:
       - detail
+    NormalBalanceEnum:
+      enum:
+      - debit
+      - credit
+      type: string
+      description: |-
+        * `debit` - Debit
+        * `credit` - Credit
+    PaginatedAccountList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Account'
+    PaginatedAccountingPeriodList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AccountingPeriod'
     PaginatedAuditLogList:
       type: object
       required:
@@ -2349,6 +2991,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InventoryTransaction'
+    PaginatedJournalEntryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/JournalEntry'
     PaginatedProductList:
       type: object
       required:
@@ -3658,12 +4323,24 @@ components:
           format: decimal
           pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
           readOnly: true
+        average_unit_cost:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,4})?$
+          readOnly: true
+        inventory_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          readOnly: true
         updated_at:
           type: string
           format: date-time
           readOnly: true
       required:
+      - average_unit_cost
       - id
+      - inventory_value
       - product
       - product_name
       - product_sku

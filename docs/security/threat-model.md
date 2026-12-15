@@ -40,5 +40,10 @@ This living threat model is mapped to OWASP Top 10 and updated with each build p
 - **Work Order Over-Reserve / Over-Production / Duplicate Output (Tampering):** Component reservations use deterministic sorted `SELECT ... FOR UPDATE` (`reserve_stock_batch`); `WorkOrder` enforces `quantity_produced <= quantity_planned` in both services (`OverProductionError` `409`) and DB constraint (`mfg_wo_never_over_produce`); `ProductionRecord` enforces per-work-order `Idempotency-Key` + SHA-256 request hash (`409` on payload mismatch).
 - **Cost & RBAC Integrity (Elevation / Tampering):** Component `unit_cost` is snapshotted server-side onto `WorkOrderComponent`; only `production`, `manager`, and `admin` may mutate BOMs/work orders (`warehouse`, `procurement`, `finance` read-only; `sales` denied `403`; cross-company `404`).
 
+## Phase 7a Controls (Double-Entry Ledger, Periods & Valuation)
+- **Unbalanced / Tampered General Ledger (Tampering / Repudiation):** `JournalLine` enforces positive exclusive-OR debit/credit (`finance_jline_xor_debit_credit`); PostgreSQL `DEFERRABLE INITIALLY DEFERRED` constraint triggers (`finance_journalentry_balanced`, `finance_journalline_balanced`) reject unbalanced commits even from raw SQL; `BEFORE UPDATE OR DELETE` triggers block modifications or deletions of posted `JournalEntry` and `JournalLine` rows (corrections require reversal entries).
+- **Double-Posting & Backdated Closed-Period Manipulation (Tampering):** Automatic postings enforce unique `(company_code, source_type, source_id, event)` (`finance_unique_source_posting`); posting into a `CLOSED` accounting period raises `ClosedAccountingPeriodError` inside `transaction.atomic()`, rolling back the goods receipt, production record, or sales dispatch atomically; period close/reopen requires `manager` or `finance` role and writes `AuditLog` entries.
+- **Privilege Scope on Financial Data (Elevation / Info Disclosure):** Operational roles (`sales`, `warehouse`, `procurement`, `production`) receive `403` on `/api/v1/finance/*`; `admin` is read-only; cross-company lookups return `404`.
+
 ## Open Items for Upcoming Phases
-- Phase 7: Document general ledger imbalance threats and invoice/journal double-posting protections.
+- Phase 7b: Document invoicing number counters, customer payment overpayment/race locks, and manual journal SoD constraints.

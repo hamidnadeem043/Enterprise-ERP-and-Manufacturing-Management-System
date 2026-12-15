@@ -2,7 +2,7 @@
 
 Production-grade **Modular Monolith** ERP covering the complete **order-to-cash** and manufacturing lifecycle (Customer Order -> Stock Reservation -> Purchase Requisition & Approval -> Purchase Order -> Goods Receipt -> BOM Work Order & Production -> Dispatch -> Invoice & Balanced General Ledger).
 
-> **Build Status:** Phase 6 complete (`manufacturing` versioned BOMs with cycle detection & multi-level explosion, WorkOrder lifecycle, all-or-nothing component reservations with shortage requisition proposals, idempotent partial/full production with component cost rollup, and PostgreSQL concurrency tests).
+> **Build Status:** Phase 7a complete (`finance` synthetic Chart of Accounts, accounting periods with close/reopen audit, double-entry ledger with PostgreSQL deferred commit-balance and immutability triggers, moving weighted-average inventory valuation, and atomic GL auto-postings for goods receipts, production, and sales dispatches).
 
 ## Tech Stack
 
