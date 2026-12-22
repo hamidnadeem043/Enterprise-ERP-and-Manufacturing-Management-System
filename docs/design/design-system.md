@@ -1,172 +1,126 @@
 # Apex ERP Design System Specification
 
-> **Design Philosophy:** Calm, trustworthy, precise enterprise workspace inspired by Linear, Stripe Dashboard, and SAP Fiori. High data density, strict visual restraint, zero decorative fluff, and WCAG 2.2 AA compliance across light and dark themes.
+> **Design Baseline:** Matches the approved flat enterprise dashboard visual reference — `220px` dark navy sidebar (`#0F1B2D`), crisp white top bar, `#F6F7F9` canvas, navy page titles (`#1F3864`), `1px #E1E5EB` bordered flat `8px`-radius panels, zero shadows on resting surfaces, zero gradients, and zero emoji.
 
 ---
 
 ## 1. Color System (60-30-10 Rule)
 
-- **60% Neutrals:** Page canvas backgrounds, elevated card/table surfaces, clean whitespace.
-- **30% Structural Secondary:** Dark navigation rail (`#0F1B2D`), borders, muted chrome, primary/secondary text hierarchy.
-- **10% Brand & Semantic Meaning:** Deep blue primary actions (`#1D4E89`), sparing teal accent (`#0F8B8D` / `#0B6E70`), and semantic status states (never decorative).
-- **Strict Constraints:** No gradients, no glassmorphism, no neon colors, no purple-blue AI palettes, no heavy shadows. Flat `1px` borders with at most one subtle overlay shadow (`--shadow-overlay`). Status indicators always pair **text + Lucide icon** (never color alone).
+- **60% Neutrals:** Page canvas (`#F6F7F9`), elevated flat card/table surfaces (`#FFFFFF`).
+- **30% Structural Secondary:** Dark navy sidebar (`#0F1B2D`), borders (`#E1E5EB`), navy headings (`#1F3864`), primary/secondary text hierarchy.
+- **10% Brand & Accent:** Brand blue (`#1D4E89`) for primary actions, avatar, approval KPI, and pipeline bars; teal (`#0F8B8D` / `#0B6E70`) used sparingly (e.g., `Invoiced` completion bar and positive trend callouts).
+- **Strict Rules:** Flat surfaces (`box-shadow: none` on cards/panels; `1px` border `#E1E5EB`), `box-shadow` used only when an overlay (`ConfirmDialog`, dropdown popover, toast) floats above content. Status badges always include **text + Lucide icon** (never color alone) with `>= 4.5:1` contrast.
 
 ### 1.1 Light Theme Tokens
 
 | Token | Value | Role | Usage |
 |---|---|---|---|
-| `--color-bg` | `#F6F7F9` | Neutral 60% | App canvas behind panels |
-| `--color-surface` | `#FFFFFF` | Neutral 60% | Cards, data tables, drawers, dialogs |
-| `--color-surface-subtle` | `#F0F2F5` | Neutral 60% | Sticky table headers, zebra hover, skeleton base |
-| `--color-border` | `#E1E5EB` | Structural 30% | Panel, card, and table grid dividers |
-| `--color-border-control` | `#7B8596` | Structural 30% | Interactive input, select, checkbox borders (`>= 3:1` UI contrast; adjusted from `#8791A1` which measured `2.97:1` on `#F6F7F9`) |
-| `--color-text` | `#1B2430` | Structural 30% | Headings, table data, body copy |
-| `--color-text-secondary` | `#5B6676` | Structural 30% | Labels, metadata, column headers, breadcrumbs |
+| `--color-bg` | `#F6F7F9` | Neutral 60% | App canvas behind all panels |
+| `--color-surface` | `#FFFFFF` | Neutral 60% | Top bar, cards, tables, modals, drawers |
+| `--color-surface-subtle` | `#F0F2F5` | Neutral 60% | Sticky table header tint, row hover, skeleton |
+| `--color-border` | `#E1E5EB` | Structural 30% | `1px` flat borders on cards, tables, topbar |
+| `--color-border-control` | `#7B8596` | Structural 30% | Form input/select/checkbox borders (`>= 3.0:1` WCAG UI) |
+| `--color-page-title` | `#1F3864` | Structural 30% | Navy `<h1>` page titles (from visual reference) |
+| `--color-text` | `#1B2430` | Structural 30% | Primary body copy, table values, KPI figures |
+| `--color-text-secondary` | `#5B6676` | Structural 30% | Muted subtitles, KPI labels, column headers |
 | `--color-text-placeholder` | `#8791A1` | Structural 30% | Input placeholders only (never essential text) |
-| `--color-sidebar-bg` | `#0F1B2D` | Structural 30% | Left navigation rail background |
+| `--color-sidebar-bg` | `#0F1B2D` | Structural 30% | Fixed `220px` dark navy sidebar rail |
+| `--color-sidebar-heading` | `#8EA0B8` | Structural 30% | Uppercase group headers (`SALES`, `OPERATIONS`, `FINANCE`, `ADMIN`) |
 | `--color-sidebar-text` | `#C9D3E3` | Structural 30% | Sidebar navigation labels and icons |
-| `--color-sidebar-active` | `#1D3557` | Structural 30% | Active sidebar item background tint |
+| `--color-sidebar-active` | `#1D3557` | Structural 30% | Active sidebar item pill tint (`6px` radius) |
 | `--color-sidebar-active-text` | `#FFFFFF` | Structural 30% | Active sidebar item text and icon |
-| `--color-primary` | `#1D4E89` | Brand 10% | Primary action buttons, links, active tabs, focus ring |
-| `--color-primary-hover` | `#163D6E` | Brand 10% | Primary button/link hover state |
-| `--color-primary-tint` | `#E8F0FA` | Brand 10% | Info badge background, active stepper node tint |
-| `--color-accent` | `#0F8B8D` | Accent 10% | Chart series, non-text metric indicators (`4.12:1` UI contrast) |
-| `--color-accent-text` | `#0B6E70` | Accent 10% | Accessible teal text/solid button fill (`>= 4.5:1`; adjusted from `#0F8B8D` which measured `4.12:1`) |
-| `--color-accent-tint` | `#E6F4F4` | Accent 10% | Subtle highlight surface |
-| `--color-success` | `#1E7F4F` | Semantic | Completed status icons, chart positive bars |
-| `--color-success-text` | `#186A42` | Semantic | Success badge/alert foreground on tint (`>= 4.5:1`; adjusted from `#1E7F4F` which measured `4.40:1` on `#E6F4EC`) |
-| `--color-success-tint` | `#E6F4EC` | Semantic | Success badge and alert background |
-| `--color-warning` | `#B45309` | Semantic | Pending/partial icons, chart amber series |
-| `--color-warning-text` | `#92400E` | Semantic | Warning text on tint (extra AA margin) |
-| `--color-warning-tint` | `#FEF3C7` | Semantic | Warning badge and banner background |
-| `--color-danger` | `#B42318` | Semantic | Error text, destructive buttons, cancelled/overdue icons |
-| `--color-danger-tint` | `#FDECEA` | Semantic | Error banner and danger badge background |
-| `--color-info-text` | `#1D4E89` | Semantic | Info badge foreground (`= --color-primary`) |
-| `--color-info-tint` | `#E8F0FA` | Semantic | Info badge background (`= --color-primary-tint`) |
+| `--color-primary` | `#1D4E89` | Brand 10% | Primary buttons, avatar badge, pending KPI figure, pipeline bars |
+| `--color-primary-hover` | `#163D6E` | Brand 10% | Primary button/link hover fill |
+| `--color-primary-tint` | `#E8F0FA` | Brand 10% | Pipeline track background, `Awaiting approval` / info badge fill |
+| `--color-accent` | `#0F8B8D` | Accent 10% | `Invoiced` bar / chart accent (`4.12:1` graphic) |
+| `--color-accent-text` | `#0B6E70` | Accent 10% | Accessible teal text & solid fill (`>= 4.5:1`) |
+| `--color-accent-tint` | `#E6F4F4` | Accent 10% | Teal pipeline track & accent tint |
+| `--color-success` | `#1E7F4F` | Semantic | Completed icons, positive chart values |
+| `--color-success-text` | `#186A42` | Semantic | `Ready to dispatch` / `Paid` badge text on tint (`>= 4.5:1`) |
+| `--color-success-tint` | `#E6F4EC` | Semantic | Success badge background |
+| `--color-warning-card-bg` | `#FEF3C7` | Semantic | `Below reorder level` warning KPI card background |
+| `--color-warning-card-border` | `#E5C76B` | Semantic | Subtle warm amber border on warning KPI card |
+| `--color-warning-text` | `#92400E` | Semantic | Warning KPI title/figure & `Overdue` badge text on `#FEF3C7` (`6.37:1`) |
+| `--color-warning-tint` | `#FEF3C7` | Semantic | Warning badge background |
+| `--color-danger` | `#B42318` | Semantic | `Shortage` / `Cancelled` badge text, destructive action buttons |
+| `--color-danger-tint` | `#FDECEA` | Semantic | Danger badge & error banner background |
 
 ### 1.2 Dark Theme Tokens (`.dark` class toggle on `<html>`)
 
 | Token | Value | Role | Usage |
 |---|---|---|---|
-| `--color-bg` | `#0B1220` | Neutral 60% | Dark app canvas |
-| `--color-surface` | `#111C2D` | Neutral 60% | Elevated cards, data tables, dialogs |
+| `--color-bg` | `#0B1220` | Neutral 60% | Dark canvas |
+| `--color-surface` | `#111C2D` | Neutral 60% | Flat cards, tables, topbar, modals |
 | `--color-surface-subtle` | `#17253B` | Neutral 60% | Table headers, hover rows, skeletons |
-| `--color-border` | `#24344D` | Structural 30% | Structural dividers |
-| `--color-border-control` | `#566985` | Structural 30% | Interactive input/control borders (`>= 3:1`) |
-| `--color-text` | `#E6EDF6` | Structural 30% | Primary readable copy |
-| `--color-text-secondary` | `#9FB0C7` | Structural 30% | Secondary labels and metadata |
-| `--color-text-placeholder` | `#6E809B` | Structural 30% | Input placeholders only |
+| `--color-border` | `#24344D` | Structural 30% | `1px` panel borders |
+| `--color-border-control` | `#566985` | Structural 30% | Input/select borders (`3.06:1`) |
+| `--color-page-title` | `#E6EDF6` | Structural 30% | Adapted high-contrast page title for dark canvas |
+| `--color-text` | `#E6EDF6` | Structural 30% | Primary body & table text |
+| `--color-text-secondary` | `#9FB0C7` | Structural 30% | Muted subtitles & labels |
 | `--color-sidebar-bg` | `#09111E` | Structural 30% | Navigation rail |
-| `--color-sidebar-text` | `#C9D3E3` | Structural 30% | Sidebar items |
-| `--color-sidebar-active` | `#1D3557` | Structural 30% | Active item background |
-| `--color-sidebar-active-text` | `#FFFFFF` | Structural 30% | Active item text |
-| `--color-primary` | `#2B6CB0` | Brand 10% | Primary action button fill |
-| `--color-primary-hover` | `#1F5696` | Brand 10% | Primary button hover fill |
-| `--color-primary-text` | `#7AB3F5` | Brand 10% | Text links & inline primary labels on dark surfaces |
-| `--color-primary-tint` | `#172B49` | Brand 10% | Info badge background (`#BFDBFE` foreground) |
-| `--color-accent` | `#38B2B5` | Accent 10% | Dark mode accent icons, links, chart series |
-| `--color-accent-tint` | `#112F34` | Accent 10% | Highlight surface |
-| `--color-success-text` | `#6EE7B7` | Semantic | Success foreground on `#0F2E22` tint |
-| `--color-success-tint` | `#0F2E22` | Semantic | Success badge/banner background |
-| `--color-warning-text` | `#FCD34D` | Semantic | Warning foreground on `#33220B` tint |
-| `--color-warning-tint` | `#33220B` | Semantic | Warning badge/banner background |
-| `--color-danger-text` | `#FCA5A5` | Semantic | Danger foreground on `#3B1518` tint |
-| `--color-danger-tint` | `#3B1518` | Semantic | Danger badge/banner background |
-
-### 1.3 Chart Categorical Palette (Colorblind-Safe)
-
-1. `#1D4E89` (Deep Blue — light `8.39:1` / dark `#60A5FA` `6.73:1`)
-2. `#0F8B8D` (Teal — light `4.12:1` / dark `#38B2B5` `6.68:1`)
-3. `#B45309` (Ochre Amber — light `5.02:1` / dark `#F59E0B`)
-4. `#4B5563` (Cool Slate — light `7.56:1` / dark `#9CA3AF`)
-
-Semantic green (`#1E7F4F`) and red (`#B42318`) are reserved strictly for explicit positive/negative or reconciled/variance series.
+| `--color-sidebar-active` | `#1D3557` | Structural 30% | Active item tint |
+| `--color-primary` | `#2B6CB0` | Brand 10% | Primary button/bar fill |
+| `--color-primary-text` | `#7AB3F5` | Brand 10% | Links & pending-approval highlight number |
+| `--color-accent` | `#38B2B5` | Accent 10% | Teal bar/accent in dark mode |
+| `--color-warning-card-bg` | `#33220B` | Semantic | Below-reorder warning KPI card background |
+| `--color-warning-card-border` | `#785219` | Semantic | Warning KPI card border |
+| `--color-success-text` | `#6EE7B7` | Semantic | Foreground on `#0F2E22` tint |
+| `--color-warning-text` | `#FCD34D` | Semantic | Foreground on `#33220B` tint |
+| `--color-danger-text` | `#FCA5A5` | Semantic | Foreground on `#3B1518` tint |
 
 ---
 
 ## 2. Measured WCAG 2.2 AA Contrast Verification
 
-All contrast ratios below were calculated using the WCAG 2.2 relative luminance formula (`(L1 + 0.05) / (L2 + 0.05)`). Minimum thresholds: **4.5:1** normal text, **3.0:1** large text (`>= 18.67px` bold or `>= 24px`) and interactive UI borders/icons.
+Calculated via WCAG relative luminance (`(L1 + 0.05) / (L2 + 0.05)`):
 
-| Foreground / Fill Pair | Hex Pair | Measured Ratio | Requirement | Status |
+| Foreground / Background Pair | Hex Pair | Ratio | Threshold | Result |
 |---|---|---|---|---|
-| Light primary text on surface | `#1B2430` / `#FFFFFF` | **15.65:1** | `>= 4.5:1` | Pass (AAA) |
-| Light primary text on canvas bg | `#1B2430` / `#F6F7F9` | **14.60:1** | `>= 4.5:1` | Pass (AAA) |
-| Light secondary text on surface | `#5B6676` / `#FFFFFF` | **5.82:1** | `>= 4.5:1` | Pass (AA) |
-| Light secondary text on canvas bg | `#5B6676` / `#F6F7F9` | **5.43:1** | `>= 4.5:1` | Pass (AA) |
-| Light control border on surface | `#7B8596` / `#FFFFFF` | **3.72:1** | `>= 3.0:1` | Pass (AA UI) |
-| Light control border on canvas bg | `#7B8596` / `#F6F7F9` | **3.48:1** | `>= 3.0:1` | Pass (AA UI) |
-| Sidebar text on rail | `#C9D3E3` / `#0F1B2D` | **11.45:1** | `>= 4.5:1` | Pass (AAA) |
-| Sidebar active text on active tint | `#FFFFFF` / `#1D3557` | **12.36:1** | `>= 4.5:1` | Pass (AAA) |
-| White text on Primary button | `#FFFFFF` / `#1D4E89` | **8.39:1** | `>= 4.5:1` | Pass (AAA) |
-| White text on Primary hover | `#FFFFFF` / `#163D6E` | **10.90:1** | `>= 4.5:1` | Pass (AAA) |
-| Primary text on Primary tint | `#1D4E89` / `#E8F0FA` | **7.30:1** | `>= 4.5:1` | Pass (AAA) |
-| Accent text (`#0B6E70`) on surface | `#0B6E70` / `#FFFFFF` | **6.04:1** | `>= 4.5:1` | Pass (AA) |
-| Accent text (`#0B6E70`) on tint | `#0B6E70` / `#E6F4F4` | **5.35:1** | `>= 4.5:1` | Pass (AA) |
-| Accent graphic (`#0F8B8D`) on surface | `#0F8B8D` / `#FFFFFF` | **4.12:1** | `>= 3.0:1` | Pass (AA UI/Chart only) |
-| Success text (`#186A42`) on tint | `#186A42` / `#E6F4EC` | **5.82:1** | `>= 4.5:1` | Pass (AA) |
-| Warning text (`#B45309`) on tint | `#B45309` / `#FEF3C7` | **4.51:1** | `>= 4.5:1` | Pass (AA) |
-| Danger text (`#B42318`) on tint | `#B42318` / `#FDECEA` | **5.75:1** | `>= 4.5:1` | Pass (AA) |
-| Light focus ring on canvas | `#1D4E89` / `#F6F7F9` | **7.83:1** | `>= 3.0:1` | Pass (AA UI) |
-| Dark primary text on surface | `#E6EDF6` / `#111C2D` | **14.50:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark primary text on canvas bg | `#E6EDF6` / `#0B1220` | **15.88:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark secondary text on surface | `#9FB0C7` / `#111C2D` | **7.74:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark control border on surface | `#566985` / `#111C2D` | **3.06:1** | `>= 3.0:1` | Pass (AA UI) |
-| Dark white text on Primary button | `#FFFFFF` / `#2B6CB0` | **5.42:1** | `>= 4.5:1` | Pass (AA) |
-| Dark link `#7AB3F5` on surface | `#7AB3F5` / `#111C2D` | **7.81:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark accent `#38B2B5` on surface | `#38B2B5` / `#111C2D` | **6.68:1** | `>= 4.5:1` | Pass (AA) |
-| Dark success text on tint | `#6EE7B7` / `#0F2E22` | **9.61:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark warning text on tint | `#FCD34D` / `#33220B` | **10.60:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark danger text on tint | `#FCA5A5` / `#3B1518` | **8.47:1** | `>= 4.5:1` | Pass (AAA) |
-| Dark focus ring on surface | `#60A5FA` / `#111C2D` | **6.73:1** | `>= 3.0:1` | Pass (AA UI) |
+| Page title `#1F3864` on `#F6F7F9` | `#1F3864` / `#F6F7F9` | **10.84:1** | `>= 4.5:1` | Pass (AAA) |
+| Primary text on `#FFFFFF` | `#1B2430` / `#FFFFFF` | **15.65:1** | `>= 4.5:1` | Pass (AAA) |
+| Primary text on `#F6F7F9` | `#1B2430` / `#F6F7F9` | **14.60:1** | `>= 4.5:1` | Pass (AAA) |
+| Secondary text on `#FFFFFF` | `#5B6676` / `#FFFFFF` | **5.82:1** | `>= 4.5:1` | Pass (AA) |
+| Secondary text on `#F6F7F9` | `#5B6676` / `#F6F7F9` | **5.43:1** | `>= 4.5:1` | Pass (AA) |
+| Sidebar text on `#0F1B2D` | `#C9D3E3` / `#0F1B2D` | **11.45:1** | `>= 4.5:1` | Pass (AAA) |
+| Sidebar active on `#1D3557` | `#FFFFFF` / `#1D3557` | **12.36:1** | `>= 4.5:1` | Pass (AAA) |
+| Control border on `#FFFFFF` | `#7B8596` / `#FFFFFF` | **3.72:1** | `>= 3.0:1` | Pass (AA UI) |
+| Control border on `#F6F7F9` | `#7B8596` / `#F6F7F9` | **3.48:1** | `>= 3.0:1` | Pass (AA UI) |
+| White on Primary `#1D4E89` | `#FFFFFF` / `#1D4E89` | **8.39:1** | `>= 4.5:1` | Pass (AAA) |
+| Primary on `#FFFFFF` (KPI figure) | `#1D4E89` / `#FFFFFF` | **8.39:1** | `>= 4.5:1` | Pass (AAA) |
+| Info badge `#1D4E89` on `#E8F0FA` | `#1D4E89` / `#E8F0FA` | **7.30:1** | `>= 4.5:1` | Pass (AAA) |
+| Accent graphic `#0F8B8D` on `#FFFFFF` | `#0F8B8D` / `#FFFFFF` | **4.12:1** | `>= 3.0:1` | Pass (AA UI/Bar) |
+| Accent text `#0B6E70` on `#FFFFFF` | `#0B6E70` / `#FFFFFF` | **6.04:1** | `>= 4.5:1` | Pass (AA) |
+| Success badge `#186A42` on `#E6F4EC` | `#186A42` / `#E6F4EC` | **5.82:1** | `>= 4.5:1` | Pass (AA) |
+| Warning KPI/badge `#92400E` on `#FEF3C7` | `#92400E` / `#FEF3C7` | **6.37:1** | `>= 4.5:1` | Pass (AA) |
+| Danger badge `#B42318` on `#FDECEA` | `#B42318` / `#FDECEA` | **5.75:1** | `>= 4.5:1` | Pass (AA) |
+| Dark primary text on `#111C2D` | `#E6EDF6` / `#111C2D` | **14.50:1** | `>= 4.5:1` | Pass (AAA) |
+| Dark secondary text on `#111C2D` | `#9FB0C7` / `#111C2D` | **7.74:1** | `>= 4.5:1` | Pass (AAA) |
+| Dark control border on `#111C2D` | `#566985` / `#111C2D` | **3.06:1** | `>= 3.0:1` | Pass (AA UI) |
+| Dark link `#7AB3F5` on `#111C2D` | `#7AB3F5` / `#111C2D` | **7.81:1** | `>= 4.5:1` | Pass (AAA) |
+| Dark success `#6EE7B7` on `#0F2E22` | `#6EE7B7` / `#0F2E22` | **9.61:1** | `>= 4.5:1` | Pass (AAA) |
+| Dark warning `#FCD34D` on `#33220B` | `#FCD34D` / `#33220B` | **10.60:1** | `>= 4.5:1` | Pass (AAA) |
+| Dark danger `#FCA5A5` on `#3B1518` | `#FCA5A5` / `#3B1518` | **8.47:1** | `>= 4.5:1` | Pass (AAA) |
 
 ---
 
-## 3. Typography, Spacing, Shape & Motion
+## 3. Deviations & Adaptations from Visual Reference (and Why)
 
-### 3.1 Self-Hosted Fonts & Type Scale
-- **UI Sans:** `Inter` (`@fontsource/inter` bundled locally — zero external font CDN calls under strict CSP `font-src 'self'`).
-- **Monospace:** `JetBrains Mono` (`@fontsource/jetbrains-mono`) strictly for order/PO/WO/invoice/journal numbers, SKUs, and trace IDs.
-- **Weights Allowed:** `400` (Regular), `500` (Medium), `600` (Semibold) only.
-- **Numeric Rules:** `font-variant-numeric: tabular-nums` on all tables, KPIs, and amounts. Money and quantities are right-aligned in tables and formatted with `Intl.NumberFormat` (no raw unformatted floats).
-
-| Token | Size | Weight | Line Height | Usage |
-|---|---|---|---|---|
-| `--text-xs` | `12px` | `500` | `1.4` | Table metadata, helper text, badges, timestamps |
-| `--text-sm` | `13px` | `500` | `1.4` | Table cells, compact form labels, filter pills |
-| `--text-base` | `14px` | `400` | `1.5` | Body copy, inputs, navigation items |
-| `--text-md` | `16px` | `600` | `1.45` | Section titles, card headers, dialog headings |
-| `--text-lg` | `20px` | `600` | `1.4` | Sub-page headings |
-| `--text-xl` | `24px` | `600` | `1.4` | Page header titles, primary KPI values |
-| `--text-2xl` | `32px` | `600` | `1.4` | Login headline / summary total callouts |
-
-### 3.2 Spacing Grid, Shape & Elevation
-- **4px Grid:** `--space-1` (`4px`), `--space-2` (`8px`), `--space-3` (`12px`), `--space-4` (`16px`), `--space-6` (`24px`), `--space-8` (`32px`), `--space-12` (`48px`).
-- **Page Padding:** Consistent `24px` (`--space-6`) around main workspace content; `16px` (`--space-4`) inside cards and filter bars.
-- **Radius:** `6px` (`--radius-control`) on buttons, inputs, selects, badges, tabs; `8px` (`--radius-panel`) on cards, tables, modals, drawers.
-- **Elevation:** `1px solid var(--color-border)` on panels; `--shadow-overlay: 0 4px 16px rgba(15, 27, 45, 0.12)` used strictly on dropdowns, popovers, toasts, and modal dialogs.
-- **Motion:** `150ms cubic-bezier(0.2, 0, 0, 1)` on hover, focus rings, modal entry, and toast transitions; wrapped in `@media (prefers-reduced-motion: reduce)` (`0ms`).
+| Area | Visual Reference | Adaptation in Production Spec | Reason |
+|---|---|---|---|
+| **Status Badges** | Text-only pills (`Awaiting approval`, `Ready to dispatch`, `Shortage`, `Overdue`) | Add a `14px` `lucide-react` icon left of each badge label; adjust green text from `#1E7F4F` (`4.40:1`) to `#186A42` (`5.82:1`) on `#E6F4EC`, and teal text `#0B6E70` (`6.04:1`) | Section 11.3 requires icon + text ("never rely on color alone") and `>= 4.5:1` measured WCAG AA contrast |
+| **Needs Attention Table Overflow** | Shows inner horizontal/vertical scrollbars around rows | Render clean responsive columns with zero horizontal overflow at `>= 1280px` and clean row capping (`View all` link) | Eliminates clipped columns and inner scrollbar clutter while keeping keyboard focusability |
+| **Sidebar Taxonomy & Collapsibility** | Fixed `220px` rail with `SALES`, `OPERATIONS`, `FINANCE` | Keep exact `220px` desktop rail and 3 core groups (`SALES`, `OPERATIONS`, `FINANCE`) + `ADMIN` group strictly for `manager`/`admin`; hide unauthorized items per role and collapse into drawer below `1024px` | Required by Section 11.5 (role-filtered navigation, `Admin` module) and Section 11.8 (usable on tablet) |
+| **Top Bar Controls** | Search input + user avatar/name/role | Keep exact labelled search left + avatar/name/role right; add subtle icon buttons for **Theme (`Light/Dark`)**, **Locale (`EN/UR`)**, and **Logout** in the user menu | Required by Section 11.2 (`react-i18next`/RTL), Section 11.3 (dark mode toggle), and Section 5 (authenticated logout) |
+| **Dashboard Second Chart** | 1 chart (`Order-to-cash pipeline`) + `Needs attention` table | Preserve exact 2-panel top row above the fold; place a second focused flat chart (**Inventory Valuation by Category**) cleanly below in the dashboard grid | Satisfies Section 11.5 ("two focused charts") while preserving the reference's above-the-fold layout |
+| **Page Title in Dark Mode** | Navy `#1F3864` page heading | Light mode uses `#1F3864` (`10.84:1`); dark mode swaps `--color-page-title` to `#E6EDF6` (`15.88:1`) | Prevents illegible dark-navy text on dark `#0B1220` background |
 
 ---
 
-## 4. Reusable Component Library (`frontend/src/components/`)
+## 4. Typography, Spacing, Shape & Component Library
 
-Every UI page composes strictly these token-driven primitives (built on Radix UI primitives + `lucide-react` icons exclusively):
+- **Fonts:** Self-hosted `Inter` (`@fontsource/inter`, weights `400`, `500`, `600`) for UI; `JetBrains Mono` (`@fontsource/jetbrains-mono`) for SKUs, document IDs (`SO-...`, `PR-...`, `WO-...`, `INV-...`), and `trace_id`s.
+- **Scale:** `12px`, `13px`, `14px` (base), `16px`, `20px`, `24px`, `32px`; line height `1.4`–`1.6`; `tabular-nums` and `Intl.NumberFormat` on all numbers/money.
+- **Grid & Radii:** `4px` base unit (`4`, `8`, `12`, `16`, `24`, `32`, `48`), `24px` page padding, `6px` control radius, `8px` panel radius, `1px` borders, `150ms` transitions respecting `prefers-reduced-motion`.
+- **Components:** `AppShell`, `SidebarNav`, `TopBar`, `KpiCard` (default, warning, brand-accent variants), `PipelineBarChart`, `ValuationBarChart`, `DataTable` (TanStack Table v8: sticky header, sort, pagination, column toggle, saved filters, CSV export), `StatusBadge`, `OrderLifecycleStepper`, `AuditTimeline`, `ConfirmDialog`, `TraceErrorBanner`, `EmptyState`, `Skeleton`, `ToastRegion`.
 
-1. **App Layout:** `AppShell` (collapsible sidebar + main viewport), `SidebarNav` (role-filtered module groups), `TopBar` (global search command bar, dynamic breadcrumbs, attention popover, user menu, theme toggle, language/RTL switcher).
-2. **Data Display:** `PageHeader` (title, mono subtitle/ID, status badge, primary/secondary actions), `KpiCard` (metric, formatted tabular value, subtle link/context — never 4 identical decorative cards), `DataTable` (TanStack Table v8: sticky `<thead>`, server-side sorting & pagination, column visibility toggle, saved filter presets, CSV export, keyboard row focus), `StatusBadge` (semantic tint + border + Lucide icon + text), `OrderLifecycleStepper` (5-stage Order-to-Cash horizontal stepper), `AuditTimeline` (chronological actor/action/diff feed), `MoneyCell` / `MonoId`.
-3. **Forms & Feedback:** `FormSection`, `FormField` (label above input, required `*` indicator, inline validation error, unsaved-changes dirty guard), `Button` (`primary`, `secondary`, `ghost`, `danger`), `ConfirmDialog` (Radix AlertDialog mandatory before destructive/financial postings, voiding, period closing, cancellations), `TraceErrorBanner` (displays API `error.message`, `error.code`, copyable `trace_id`, and retry button), `EmptyState` (clear message + next permitted CTA), `TableSkeleton` / `CardSkeleton`, `ToastRegion`.
-
----
-
-## 5. Companion Design Documents & Security Rules
-
-- **Page Map & Per-Role Navigation:** See [page-map-and-navigation.md](page-map-and-navigation.md)
-- **Six Key Screen Wireframes:** See [wireframes.md](wireframes.md)
-- **Missing Backend Endpoints Proposal:** See [missing-endpoints.md](missing-endpoints.md)
-- **Frontend Security & Accessibility Guarantees:**
-  - Access JWT stored in **React memory only** (zero `localStorage`/`sessionStorage`); refresh JWT remains `HttpOnly`, `Secure`, `SameSite=Strict` via same-origin `/api/v1/` Nginx proxy with `X-CSRFToken`.
-  - No `dangerouslySetInnerHTML`; all backend error messages and notes rendered strictly as escaped React text nodes.
-  - Typed API client generated directly from [openapi.yaml](../api/openapi.yaml) (`openapi-typescript`) so contract drift breaks CI (`tsc --noEmit`).
-  - Central HTTP interceptor handles `401` (silent single-flight refresh -> redirect `/login`) and `403` (render `<AccessDeniedPage />` without leaking endpoints).
-  - Full `i18next` structure (`en` default, RTL `dir="rtl"` logical CSS properties `ms-*`/`pe-*`/`start`/`end` ready for Urdu).
+Companion specs: [page-map-and-navigation.md](page-map-and-navigation.md) · [wireframes.md](wireframes.md) · [missing-endpoints.md](missing-endpoints.md)

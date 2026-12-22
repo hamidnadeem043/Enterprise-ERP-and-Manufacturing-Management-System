@@ -1,91 +1,51 @@
 # Missing Backend Endpoints Required for Phase 8 (Proposed for Step 2)
 
-During endpoint analysis for Phase 8, `backend/apps/reporting/urls.py` currently has zero routes, `audit` currently restricts `/api/v1/audit/logs/` to `admin` and `manager` roles only, and several list/detail views lack search/lifecycle aggregation needed by the Dashboard, TopBar search, Sales Order stepper, and non-admin Audit Timelines.
+During endpoint audit, `backend/apps/reporting/urls.py` has zero routes, `/api/v1/audit/logs/` is restricted to `admin`/`manager`, and detail pages need linked Order-to-Cash lifecycle metadata and search filters.
 
-All proposed additions below are **strictly read-only (`GET`)**, **company-scoped (`company_code`)**, **RBAC-enforced**, and **documented in `openapi.yaml`**.
+All proposed endpoints are **read-only (`GET`)**, **company-scoped (`company_code`)**, **RBAC-enforced**, and will be added to [openapi.yaml](../api/openapi.yaml) with PostgreSQL tests in Step 2.
 
 ---
 
 ## 1. Dashboard Summary (`GET /api/v1/reporting/dashboard/`)
 
-- **Permissions:** `IsAuthenticated` + active user. Computes only metrics the caller's role is permitted to view (unauthorized KPI sections return `null` and `permissions` flags indicate visibility).
-- **Real Queries (no static placeholders):**
-  - `open_orders_count`: `SalesOrder` in `draft` or `reserved` (for `sales`, filtered to `created_by=request.user`). Visible to `sales`, `warehouse`, `finance`, `manager`, `admin`.
-  - `below_reorder_count`: `StockBalance` where `(quantity_on_hand - quantity_reserved) <= product.reorder_level`. Visible to all operational roles.
-  - `pending_approvals_count`: `PurchaseRequisition(status='submitted')` + `JournalEntry(is_manual=True, status='submitted')` (broken down cleanly). Visible to `procurement`, `finance`, `manager`, `admin`.
-  - `receivables_total` & `overdue_receivables_count`: sum of `total_amount - amount_paid` on `Invoice(status__in=['issued', 'partially_paid'])`. Visible to `finance`, `manager`, `admin`.
-- **Charts & Needs Attention Data:**
-  - `charts.order_pipeline`: counts by `SalesOrder.status` (scoped by role).
-  - `charts.inventory_valuation_by_type`: sum of `StockBalance.inventory_value` grouped by `product.product_type` (`raw_material`, `component`, `finished_good`).
-  - `needs_attention`: top 10 actionable items sorted by urgency (`low_stock`, `pending_requisition`, `pending_manual_journal`, `overdue_invoice`, `planned_work_order`), filtered strictly to items the caller's role may read.
-
-```json
-{
-  "kpis": {
-    "open_orders_count": 4,
-    "reserved_orders_count": 3,
-    "below_reorder_count": 2,
-    "pending_approvals_count": 3,
-    "receivables_total": "1420.00",
-    "overdue_invoices_count": 1
-  },
-  "charts": {
-    "order_pipeline": [
-      { "status": "draft", "count": 1 },
-      { "status": "reserved", "count": 3 },
-      { "status": "dispatched", "count": 5 }
-    ],
-    "inventory_valuation_by_type": [
-      { "product_type": "raw_material", "total_value": "2658.00" },
-      { "product_type": "component", "total_value": "255.00" },
-      { "product_type": "finished_good", "total_value": "1610.00" }
-    ]
-  },
-  "needs_attention": [
-    {
-      "category": "pending_requisition",
-      "reference": "PR-20261215-0001",
-      "entity_id": "uuid",
-      "summary": "Awaiting manager/procurement approval",
-      "severity": "warning",
-      "route": "/procurement/requisitions/uuid"
-    }
-  ]
-}
-```
+- **Permissions:** `IsAuthenticated` active user; each KPI and "Needs attention" row is computed only when the caller's role is permitted to view that domain (unauthorized KPI objects return `null` instead of leaking counts or balances).
+- **Real Queries Returned:**
+  - `warehouse_label`: active primary warehouse name/code (e.g., `"Main Timber Yard (WH-MAIN)"`)
+  - `kpis`:
+    - `open_orders_count`, `reserved_orders_count`, `in_production_count` (`sales` role sees own orders only)
+    - `below_reorder_count`, `below_reorder_summary` (top low-stock product names)
+    - `pending_approvals_count` (submitted `PurchaseRequisition` + submitted manual `JournalEntry` count)
+    - `receivables_total`, `overdue_receivables_total`, `overdue_invoices_count`
+  - `pipeline` (`Order-to-cash pipeline` card): `{ "reserved": N, "in_production": N, "dispatched": N, "invoiced": N }`
+  - `valuation_by_type` (`Inventory valuation by category` focused chart): `[{ "product_type": "raw_material", "total_value": "..." }, ...]`
+  - `needs_attention`: top actionable rows (`Awaiting approval`, `Ready to dispatch`, `Shortage`, `Overdue`) with `document_number`, `issue`, `status_label`, `severity`, and frontend `route`.
 
 ---
 
 ## 2. Global Search (`GET /api/v1/reporting/search/?q=<term>`)
 
-- **Permissions:** `IsAuthenticated`. Searches `company_code=request.user.company_code` across Products/SKUs, Sales Orders (filtered to `created_by=user` for `sales`), Purchase Requisitions, Purchase Orders, Work Orders, and Invoices.
-- **Security:** Each entity bucket executes only if `request.user.role` is allowed to read that resource; returns at most 5 matches per category with `id`, `code`, `label`, `status`, and `route`.
+- **Permissions:** `IsAuthenticated`. Searches `company_code=request.user.company_code` across Products/SKUs, Sales Orders (`created_by=user` for `sales`), Purchase Requisitions, Purchase Orders, Work Orders, and Invoices. Each category executes only if `request.user.role` may read that module; returns max 5 items per category.
 
 ---
 
-## 3. Sales Order Lifecycle Stepper (`GET /api/v1/sales/orders/<uuid:pk>/lifecycle/`)
+## 3. Sales Order Lifecycle (`GET /api/v1/sales/orders/<uuid:pk>/lifecycle/`)
 
-- **Permissions:** Same `SalesOrderObjectPermission` as `SalesOrderDetailView` (IDOR check ensures `sales` reps only access their own orders; cross-company returns `404`).
-- **Why Needed:** The Order-to-Cash UI stepper (`Reserved -> Procurement -> Production -> Dispatched -> Invoiced`) needs linked operational status without letting the frontend import or scrape multiple unauthorized module tables awkwardly:
-  - `reserved`: derived from `order.reserved_at` / `order.status`
-  - `procurement`: linked `PurchaseRequisition` / `PurchaseOrder` references (`source_reference_type='sales.SalesOrder'` or `manufacturing.WorkOrder` -> `PurchaseRequisition`)
-  - `production`: linked `WorkOrder(sales_order=order)` statuses and quantities
-  - `dispatched`: derived from `order.dispatched_at` / `order.status`
-  - `invoiced`: linked `Invoice(sales_order=order)` ID, `invoice_number`, `status`, and `balance_due` (invoice details shown only if role can read finance; otherwise status flag only).
+- **Permissions:** Uses existing `SalesOrderObjectPermission` (`sales` sees own orders only; cross-company returns `404`).
+- **Response:** Returns the 5 Order-to-Cash stages (`reserved`, `procurement`, `production`, `dispatched`, `invoiced`) with boolean completion/active flags, timestamps, and linked document references (`requisition_number`, `work_order_number`, `invoice_number`).
 
 ---
 
-## 4. Entity-Scoped Audit Timeline (`GET /api/v1/audit/entity-timeline/?target_type=<t>&target_id=<uuid>`)
+## 4. Entity Audit Timeline (`GET /api/v1/audit/entity-timeline/?target_type=<type>&target_id=<uuid>`)
 
-- **Permissions:** `IsAuthenticated`. Allows non-admin operational roles (such as `sales`, `warehouse`, `procurement`, `production`, `finance`) to render the **Activity Timeline** on detail pages (`SalesOrder`, `PurchaseRequisition`, `PurchaseOrder`, `WorkOrder`, `Invoice`, `JournalEntry`) **only after verifying object-level ownership/read authorization** on the target record in `company_code`. Cross-company or unauthorized entity queries return `403`/`404`.
+- **Permissions:** `IsAuthenticated`. Verifies caller has object-level read access to `(target_type, target_id)` inside `company_code` before returning matching `AuditLog` entries, enabling non-admin detail pages (`SalesOrder`, `PurchaseRequisition`, `WorkOrder`, `Invoice`) to display their Activity Timeline safely without exposing global `/audit/logs/`.
 
 ---
 
-## 5. List Query Enhancements (`?search=` on Existing List Views)
+## 5. List Search Parameters (`?search=`)
 
-Add safe parameterized `icontains` `?search=` filtering on:
-- `GET /api/v1/inventory/products/` & `/stock/` (`sku`, `name`)
-- `GET /api/v1/sales/orders/` (`order_number`, `customer__name`)
-- `GET /api/v1/procurement/requisitions/` (`requisition_number`, `reason`) & `/purchase-orders/` (`po_number`)
-- `GET /api/v1/manufacturing/work-orders/` (`work_order_number`, `product__sku`)
-- `GET /api/v1/finance/invoices/` (`invoice_number`, `customer__name`)
+Add parameterized `icontains` `?search=` filters to existing list endpoints for filter bars:
+- `inventory`: `/products/` and `/stock/` (`sku`, `name`)
+- `sales`: `/orders/` (`order_number`, `customer__name`)
+- `procurement`: `/requisitions/` (`requisition_number`, `reason`) and `/purchase-orders/` (`po_number`)
+- `manufacturing`: `/work-orders/` (`work_order_number`, `product__sku`)
+- `finance`: `/invoices/` (`invoice_number`, `customer__name`)
