@@ -143,3 +143,23 @@ class SalesOrderCancelSerializer(serializers.Serializer):
     """Optional cancellation reason."""
 
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class LifecycleStageSerializer(serializers.Serializer):
+    """One step in the Order-to-Cash lifecycle progression."""
+
+    key = serializers.CharField()
+    label = serializers.CharField()
+    state = serializers.ChoiceField(choices=("completed", "current", "pending", "cancelled"))
+    reference = serializers.CharField(allow_null=True)
+    detail_id = serializers.UUIDField(allow_null=True)
+    timestamp = serializers.DateTimeField(allow_null=True)
+
+
+class SalesOrderLifecycleSerializer(serializers.Serializer):
+    """Order-to-Cash progress payload for Sales Order detail stepper."""
+
+    order_id = serializers.UUIDField()
+    order_number = serializers.CharField()
+    status = serializers.CharField()
+    stages = LifecycleStageSerializer(many=True)

@@ -1,5 +1,5 @@
 """Read-only query helpers for customers and sales orders."""
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.accounts.roles import UserRole
 from apps.sales.models import Customer, SalesOrder
@@ -10,7 +10,9 @@ def list_customers(*, company_code: str) -> QuerySet[Customer]:
     return Customer.objects.filter(company_code=company_code).order_by("code")
 
 
-def list_sales_orders_for_user(*, user, status: str | None = None) -> QuerySet[SalesOrder]:
+def list_sales_orders_for_user(
+    *, user, status: str | None = None, search: str | None = None
+) -> QuerySet[SalesOrder]:
     """Return sales orders visible to the caller based on role and company."""
     qs = (
         SalesOrder.objects.select_related("customer", "warehouse", "created_by")
@@ -22,6 +24,9 @@ def list_sales_orders_for_user(*, user, status: str | None = None) -> QuerySet[S
         qs = qs.filter(created_by=user)
     if status:
         qs = qs.filter(status=status)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(order_number__icontains=term) | Q(customer__name__icontains=term))
     return qs
 
 

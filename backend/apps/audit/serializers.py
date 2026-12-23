@@ -25,3 +25,24 @@ class AuditLogSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+class EntityTimelineEntrySerializer(serializers.Serializer):
+    """Sanitized activity timeline entry safe for detail views across operational roles."""
+
+    id = serializers.UUIDField()
+    actor_username = serializers.CharField()
+    actor_role = serializers.CharField()
+    action = serializers.CharField()
+    target_type = serializers.CharField()
+    target_id = serializers.CharField()
+    before_values = serializers.DictField()
+    after_values = serializers.DictField()
+    trace_id = serializers.CharField()
+    created_at = serializers.DateTimeField()
+
+
+class EntityTimelineResponseSerializer(serializers.Serializer):
+    """Envelope returned by entity-timeline endpoint (never leaks 403/404 hints)."""
+
+    results = EntityTimelineEntrySerializer(many=True)

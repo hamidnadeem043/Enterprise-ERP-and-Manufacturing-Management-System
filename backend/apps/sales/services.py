@@ -514,3 +514,155 @@ def dispatch_sales_order(
             company_code=actor.company_code,
         )
         return locked
+
+
+def get_sales_order_lifecycle(*, actor, order: SalesOrder) -> dict:
+    """Build RBAC-safe Order-to-Cash 5-stage progress for a sales order."""
+    from apps.finance.permissions import FINANCE_READ_ROLES
+    from apps.finance.selectors import list_invoices
+    from apps.manufacturing.permissions import MANUFACTURING_READ_ROLES
+    from apps.manufacturing.selectors import list_work_orders
+    from apps.procurement.permissions import REQUISITION_READ_ROLES
+    from apps.procurement.selectors import list_requisitions
+
+    is_cancelled = order.status == SalesOrderStatus.CANCELLED
+    is_reserved = order.reserved_at is not None or order.status in (
+        SalesOrderStatus.RESERVED,
+        SalesOrderStatus.DISPATCHED,
+    )
+    reserved_state = (
+        "completed"
+        if is_reserved
+        else ("cancelled" if is_cancelled else "current")
+    )
+
+    work_orders = list(
+        list_work_orders(company_code=actor.company_code).filter(sales_order=order)
+    )
+    wo_ids = [str(w.id) for w in work_orders]
+
+    reqs = list(
+        list_requisitions(company_code=actor.company_code).filter(
+            source_reference_type="sales.SalesOrder",
+            source_reference_id=str(order.id),
+        )
+    )
+    if wo_ids:
+        reqs.extend(
+            list(
+                list_requisitions(company_code=actor.company_code).filter(
+                    source_reference_type="manufacturing.WorkOrder",
+                    source_reference_id__in=wo_ids,
+                )
+            )
+        )
+
+    can_read_pr = actor.role in REQUISITION_READ_ROLES
+    if reqs:
+        if all(r.status == "converted" for r in reqs):
+            proc_state = "completed"
+        elif any(r.status in ("draft", "submitted", "approved") for r in reqs):
+            proc_state = "current"
+        else:
+            proc_state = "pending"
+        proc_ref = reqs[0].requisition_number if can_read_pr else None
+        proc_id = reqs[0].id if can_read_pr else None
+    else:
+        proc_state = "cancelled" if is_cancelled else "pending"
+        proc_ref = None
+        proc_id = None
+
+    can_read_wo = actor.role in MANUFACTURING_READ_ROLES
+    if work_orders:
+        if all(w.status == "completed" for w in work_orders):
+            mfg_state = "completed"
+        elif any(w.status in ("planned", "released", "in_progress") for w in work_orders):
+            mfg_state = "current"
+        else:
+            mfg_state = "cancelled" if is_cancelled else "pending"
+        mfg_ref = work_orders[0].work_order_number if can_read_wo else None
+        mfg_id = work_orders[0].id if can_read_wo else None
+    else:
+        mfg_state = "cancelled" if is_cancelled else "pending"
+        mfg_ref = None
+        mfg_id = None
+
+    if order.status == SalesOrderStatus.DISPATCHED:
+        disp_state = "completed"
+    elif order.status == SalesOrderStatus.RESERVED:
+        disp_state = "current"
+    elif is_cancelled:
+        disp_state = "cancelled"
+    else:
+        disp_state = "pending"
+
+    can_read_fin = actor.role in FINANCE_READ_ROLES
+    invoice = (
+        list_invoices(company_code=actor.company_code)
+        .filter(sales_order=order)
+        .exclude(status="void")
+        .first()
+    )
+    if invoice is not None:
+        inv_state = "completed"
+        inv_ref = invoice.invoice_number if can_read_fin else None
+        inv_id = invoice.id if can_read_fin else None
+        inv_ts = invoice.created_at
+    elif order.status == SalesOrderStatus.DISPATCHED:
+        inv_state = "current"
+        inv_ref = None
+        inv_id = None
+        inv_ts = None
+    else:
+        inv_state = "cancelled" if is_cancelled else "pending"
+        inv_ref = None
+        inv_id = None
+        inv_ts = None
+
+    return {
+        "order_id": order.id,
+        "order_number": order.order_number,
+        "status": order.status,
+        "stages": [
+            {
+                "key": "reserved",
+                "label": "Reserved",
+                "state": reserved_state,
+                "reference": order.order_number if is_reserved else None,
+                "detail_id": order.id if is_reserved else None,
+                "timestamp": order.reserved_at,
+            },
+            {
+                "key": "procurement",
+                "label": "Procurement",
+                "state": proc_state,
+                "reference": proc_ref,
+                "detail_id": proc_id,
+                "timestamp": reqs[0].created_at if reqs else None,
+            },
+            {
+                "key": "production",
+                "label": "Production",
+                "state": mfg_state,
+                "reference": mfg_ref,
+                "detail_id": mfg_id,
+                "timestamp": work_orders[0].completed_at if work_orders else None,
+            },
+            {
+                "key": "dispatched",
+                "label": "Dispatched",
+                "state": disp_state,
+                "reference": order.order_number if disp_state == "completed" else None,
+                "detail_id": order.id if disp_state == "completed" else None,
+                "timestamp": order.dispatched_at,
+            },
+            {
+                "key": "invoiced",
+                "label": "Invoiced",
+                "state": inv_state,
+                "reference": inv_ref,
+                "detail_id": inv_id,
+                "timestamp": inv_ts,
+            },
+        ],
+    }

@@ -1,7 +1,7 @@
 """Read-only query helpers and financial reports for finance."""
 from decimal import Decimal, ROUND_HALF_UP
 
-from django.db.models import QuerySet, Sum
+from django.db.models import Q, QuerySet, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -79,6 +79,7 @@ def list_invoices(
     company_code: str,
     status: str | None = None,
     customer_id=None,
+    search: str | None = None,
 ) -> QuerySet[Invoice]:
     """Return customer invoices scoped to caller's company."""
     qs = (
@@ -93,6 +94,9 @@ def list_invoices(
         qs = qs.filter(status=status)
     if customer_id:
         qs = qs.filter(customer_id=customer_id)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(invoice_number__icontains=term) | Q(customer__name__icontains=term))
     return qs
 
 

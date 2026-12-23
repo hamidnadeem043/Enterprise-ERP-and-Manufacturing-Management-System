@@ -139,6 +139,7 @@ class WorkOrderListCreateView(generics.ListCreateAPIView):
         return list_work_orders(
             company_code=self.request.user.company_code,
             status=self.request.query_params.get("status"),
+            search=self.request.query_params.get("search"),
         )
 
     @extend_schema(request=WorkOrderCreateSerializer, responses={201: WorkOrderSerializer})

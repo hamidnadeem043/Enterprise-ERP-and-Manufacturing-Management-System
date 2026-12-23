@@ -7,6 +7,7 @@ from apps.sales.views import (
     SalesOrderCancelView,
     SalesOrderDetailView,
     SalesOrderDispatchView,
+    SalesOrderLifecycleView,
     SalesOrderListCreateView,
     SalesOrderReserveView,
 )
@@ -18,6 +19,11 @@ urlpatterns = [
     path("customers/<uuid:pk>/", CustomerDetailView.as_view(), name="customer-detail"),
     path("orders/", SalesOrderListCreateView.as_view(), name="order-list-create"),
     path("orders/<uuid:pk>/", SalesOrderDetailView.as_view(), name="order-detail"),
+    path(
+        "orders/<uuid:pk>/lifecycle/",
+        SalesOrderLifecycleView.as_view(),
+        name="order-lifecycle",
+    ),
     path("orders/<uuid:pk>/reserve/", SalesOrderReserveView.as_view(), name="order-reserve"),
     path("orders/<uuid:pk>/cancel/", SalesOrderCancelView.as_view(), name="order-cancel"),
     path("orders/<uuid:pk>/dispatch/", SalesOrderDispatchView.as_view(), name="order-dispatch"),

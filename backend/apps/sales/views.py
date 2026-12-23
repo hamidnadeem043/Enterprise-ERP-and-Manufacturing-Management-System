@@ -20,6 +20,7 @@ from apps.sales.serializers import (
     CustomerUpdateSerializer,
     SalesOrderCancelSerializer,
     SalesOrderCreateSerializer,
+    SalesOrderLifecycleSerializer,
     SalesOrderSerializer,
 )
 from apps.sales.services import (
@@ -27,6 +28,7 @@ from apps.sales.services import (
     create_customer,
     create_sales_order,
     dispatch_sales_order,
+    get_sales_order_lifecycle,
     reserve_sales_order,
     update_customer,
 )
@@ -129,6 +131,7 @@ class SalesOrderListCreateView(generics.ListCreateAPIView):
         return list_sales_orders_for_user(
             user=self.request.user,
             status=self.request.query_params.get("status"),
+            search=self.request.query_params.get("search"),
         )
 
     @extend_schema(
@@ -228,3 +231,19 @@ class SalesOrderDispatchView(APIView):
         self.check_object_permissions(request, order)
         updated = dispatch_sales_order(actor=request.user, order=order, request=request)
         return Response(SalesOrderSerializer(updated).data, status=status.HTTP_200_OK)
+
+
+class SalesOrderLifecycleView(APIView):
+    """Return RBAC-safe Order-to-Cash 5-stage progress for a sales order."""
+
+    permission_classes = [SalesOrderObjectPermission]
+
+    @extend_schema(responses=SalesOrderLifecycleSerializer)
+    def get(self, request, pk):
+        order = generics.get_object_or_404(
+            list_sales_orders_for_company(company_code=request.user.company_code),
+            pk=pk,
+        )
+        self.check_object_permissions(request, order)
+        data = get_sales_order_lifecycle(actor=request.user, order=order)
+        return Response(SalesOrderLifecycleSerializer(data).data, status=status.HTTP_200_OK)

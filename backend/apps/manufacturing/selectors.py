@@ -1,5 +1,5 @@
 """Read-only query helpers for BOMs, work orders, and production records."""
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.manufacturing.models import BillOfMaterials, ProductionRecord, WorkOrder
 
@@ -21,7 +21,9 @@ def list_boms(
     return qs
 
 
-def list_work_orders(*, company_code: str, status: str | None = None) -> QuerySet[WorkOrder]:
+def list_work_orders(
+    *, company_code: str, status: str | None = None, search: str | None = None
+) -> QuerySet[WorkOrder]:
     """Return work orders scoped to the caller's company."""
     qs = (
         WorkOrder.objects.select_related("product", "bom", "warehouse", "sales_order", "created_by")
@@ -31,6 +33,9 @@ def list_work_orders(*, company_code: str, status: str | None = None) -> QuerySe
     )
     if status:
         qs = qs.filter(status=status)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(work_order_number__icontains=term) | Q(product__sku__icontains=term))
     return qs
 
 

@@ -138,6 +138,7 @@ class RequisitionListCreateView(generics.ListCreateAPIView):
         return list_requisitions(
             company_code=self.request.user.company_code,
             status=self.request.query_params.get("status"),
+            search=self.request.query_params.get("search"),
         )
 
     @extend_schema(
@@ -300,6 +301,7 @@ class PurchaseOrderListCreateView(generics.ListCreateAPIView):
         return list_purchase_orders(
             company_code=self.request.user.company_code,
             status=self.request.query_params.get("status"),
+            search=self.request.query_params.get("search"),
         )
 
     @extend_schema(request=PurchaseOrderCreateSerializer, responses={201: PurchaseOrderSerializer})

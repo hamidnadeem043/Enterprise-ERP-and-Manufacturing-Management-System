@@ -281,6 +281,7 @@ class InvoiceListCreateView(generics.ListCreateAPIView):
             company_code=self.request.user.company_code,
             status=self.request.query_params.get("status"),
             customer_id=self.request.query_params.get("customer_id"),
+            search=self.request.query_params.get("search"),
         )
 
     @extend_schema(

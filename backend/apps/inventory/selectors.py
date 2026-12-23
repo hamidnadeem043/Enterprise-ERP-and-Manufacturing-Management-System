@@ -1,7 +1,7 @@
 """Read-only query helpers for inventory catalog, balances, and ledger derivation."""
 from decimal import Decimal
 
-from django.db.models import Case, DecimalField, F, QuerySet, Sum, When
+from django.db.models import Case, DecimalField, F, Q, QuerySet, Sum, When
 from django.db.models.functions import Coalesce
 
 from apps.inventory.models import (
@@ -18,11 +18,16 @@ def list_warehouses(*, company_code: str) -> QuerySet[Warehouse]:
     return Warehouse.objects.filter(company_code=company_code).order_by("code")
 
 
-def list_products(*, company_code: str, product_type: str | None = None) -> QuerySet[Product]:
+def list_products(
+    *, company_code: str, product_type: str | None = None, search: str | None = None
+) -> QuerySet[Product]:
     """Return products scoped to the caller's company."""
     qs = Product.objects.filter(company_code=company_code).order_by("sku")
     if product_type:
         qs = qs.filter(product_type=product_type)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(sku__icontains=term) | Q(name__icontains=term))
     return qs
 
 
@@ -31,6 +36,7 @@ def list_stock_balances(
     company_code: str,
     product_id=None,
     warehouse_id=None,
+    search: str | None = None,
 ) -> QuerySet[StockBalance]:
     """Return stock summary balances scoped to the caller's company."""
     qs = (
@@ -42,6 +48,9 @@ def list_stock_balances(
         qs = qs.filter(product_id=product_id)
     if warehouse_id:
         qs = qs.filter(warehouse_id=warehouse_id)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(product__sku__icontains=term) | Q(product__name__icontains=term))
     return qs
 
 

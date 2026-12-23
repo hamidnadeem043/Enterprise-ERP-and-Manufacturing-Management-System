@@ -241,6 +241,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserPublic'
           description: ''
+  /api/v1/audit/entity-timeline/:
+    get:
+      operationId: audit_entity_timeline_retrieve
+      description: Object-scoped activity timeline returning sanitized diffs (empty
+        list if unauthorized).
+      parameters:
+      - in: query
+        name: target_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: target_type
+        schema:
+          enum:
+          - sales.SalesOrder
+          - inventory.Product
+          - inventory.StockBalance
+          - procurement.PurchaseRequisition
+          - procurement.PurchaseOrder
+          - manufacturing.WorkOrder
+          - manufacturing.BillOfMaterials
+          - finance.Invoice
+          - finance.JournalEntry
+          - finance.AccountingPeriod
+          type: string
+          minLength: 1
+        description: |-
+          * `sales.SalesOrder` - sales.SalesOrder
+          * `inventory.Product` - inventory.Product
+          * `inventory.StockBalance` - inventory.StockBalance
+          * `procurement.PurchaseRequisition` - procurement.PurchaseRequisition
+          * `procurement.PurchaseOrder` - procurement.PurchaseOrder
+          * `manufacturing.WorkOrder` - manufacturing.WorkOrder
+          * `manufacturing.BillOfMaterials` - manufacturing.BillOfMaterials
+          * `finance.Invoice` - finance.Invoice
+          * `finance.JournalEntry` - finance.JournalEntry
+          * `finance.AccountingPeriod` - finance.AccountingPeriod
+        required: true
+      tags:
+      - audit
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityTimelineResponse'
+          description: ''
   /api/v1/audit/logs/:
     get:
       operationId: audit_logs_list
@@ -1999,6 +2050,45 @@ paths:
               schema:
                 $ref: '#/components/schemas/Supplier'
           description: ''
+  /api/v1/reporting/dashboard/:
+    get:
+      operationId: reporting_dashboard_retrieve
+      description: Role-scoped operational dashboard KPIs, pipeline counts, and attention
+        items.
+      tags:
+      - reporting
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+          description: ''
+  /api/v1/reporting/search/:
+    get:
+      operationId: reporting_search_retrieve
+      description: Throttled, RBAC-scoped workspace search across allowed ERP documents.
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 64
+          minLength: 2
+        required: true
+      tags:
+      - reporting
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GlobalSearchResponse'
+          description: ''
   /api/v1/sales/customers/:
     get:
       operationId: sales_customers_list
@@ -2233,6 +2323,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalesOrder'
+          description: ''
+  /api/v1/sales/orders/{id}/lifecycle/:
+    get:
+      operationId: sales_orders_lifecycle_retrieve
+      description: Return RBAC-safe Order-to-Cash 5-stage progress for a sales order.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - sales
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderLifecycle'
           description: ''
   /api/v1/sales/orders/{id}/reserve/:
     post:
@@ -2845,6 +2957,184 @@ components:
       required:
       - amount
       - invoice_id
+    DashboardKpis:
+      type: object
+      description: Role-filtered KPI block (unauthorized KPI fields return null).
+      properties:
+        open_orders_count:
+          type: integer
+          nullable: true
+        reserved_orders_count:
+          type: integer
+          nullable: true
+        in_production_count:
+          type: integer
+          nullable: true
+        below_reorder_count:
+          type: integer
+        below_reorder_summary:
+          type: string
+        pending_approvals_count:
+          type: integer
+          nullable: true
+        receivables_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        overdue_receivables_total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+          nullable: true
+        overdue_invoices_count:
+          type: integer
+          nullable: true
+      required:
+      - below_reorder_count
+      - below_reorder_summary
+      - in_production_count
+      - open_orders_count
+      - overdue_invoices_count
+      - overdue_receivables_total
+      - pending_approvals_count
+      - receivables_total
+      - reserved_orders_count
+    DashboardPipeline:
+      type: object
+      description: Order-to-cash pipeline bar counts (unauthorized segments are null).
+      properties:
+        reserved:
+          type: integer
+          nullable: true
+        in_production:
+          type: integer
+          nullable: true
+        dispatched:
+          type: integer
+          nullable: true
+        invoiced:
+          type: integer
+          nullable: true
+      required:
+      - dispatched
+      - in_production
+      - invoiced
+      - reserved
+    DashboardSummary:
+      type: object
+      description: Complete role-scoped Dashboard payload.
+      properties:
+        warehouse_label:
+          type: string
+        kpis:
+          $ref: '#/components/schemas/DashboardKpis'
+        pipeline:
+          $ref: '#/components/schemas/DashboardPipeline'
+        valuation_by_type:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValuationByTypeItem'
+        needs_attention:
+          type: array
+          items:
+            $ref: '#/components/schemas/NeedsAttentionItem'
+      required:
+      - kpis
+      - needs_attention
+      - pipeline
+      - valuation_by_type
+      - warehouse_label
+    EntityTimelineEntry:
+      type: object
+      description: Sanitized activity timeline entry safe for detail views across
+        operational roles.
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_username:
+          type: string
+        actor_role:
+          type: string
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: string
+        before_values:
+          type: object
+          additionalProperties: {}
+        after_values:
+          type: object
+          additionalProperties: {}
+        trace_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - action
+      - actor_role
+      - actor_username
+      - after_values
+      - before_values
+      - created_at
+      - id
+      - target_id
+      - target_type
+      - trace_id
+    EntityTimelineResponse:
+      type: object
+      description: Envelope returned by entity-timeline endpoint (never leaks 403/404
+        hints).
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntityTimelineEntry'
+      required:
+      - results
+    GlobalSearchResponse:
+      type: object
+      description: Grouped search hits (max 10 per category, RBAC & object-permission
+        scoped).
+      properties:
+        query:
+          type: string
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMatch'
+        sales_orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMatch'
+        requisitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMatch'
+        purchase_orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMatch'
+        work_orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMatch'
+        invoices:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMatch'
+      required:
+      - invoices
+      - products
+      - purchase_orders
+      - query
+      - requisitions
+      - sales_orders
+      - work_orders
     GoodsReceipt:
       type: object
       description: Output representation of an idempotent goods receipt.
@@ -3467,6 +3757,34 @@ components:
         entry_date:
           type: string
           format: date
+    LifecycleStage:
+      type: object
+      description: One step in the Order-to-Cash lifecycle progression.
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        reference:
+          type: string
+          nullable: true
+        detail_id:
+          type: string
+          format: uuid
+          nullable: true
+        timestamp:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - detail_id
+      - key
+      - label
+      - reference
+      - state
+      - timestamp
     LoginRequest:
       type: object
       description: Credentials payload for login.
@@ -3545,6 +3863,30 @@ components:
           type: string
       required:
       - detail
+    NeedsAttentionItem:
+      type: object
+      description: Single actionable item in the Dashboard 'Needs attention' table.
+      properties:
+        document_number:
+          type: string
+        entity_id:
+          type: string
+          format: uuid
+        issue:
+          type: string
+        status_label:
+          type: string
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        route:
+          type: string
+      required:
+      - document_number
+      - entity_id
+      - issue
+      - route
+      - severity
+      - status_label
     NormalBalanceEnum:
       enum:
       - debit
@@ -4903,6 +5245,26 @@ components:
       - customer_id
       - lines
       - warehouse_id
+    SalesOrderLifecycle:
+      type: object
+      description: Order-to-Cash progress payload for Sales Order detail stepper.
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        order_number:
+          type: string
+        status:
+          type: string
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/LifecycleStage'
+      required:
+      - order_id
+      - order_number
+      - stages
+      - status
     SalesOrderLine:
       type: object
       description: Serialized order line with snapshotted price and currency.
@@ -4974,6 +5336,39 @@ components:
         * `reserved` - Reserved
         * `dispatched` - Dispatched
         * `cancelled` - Cancelled
+    SearchMatch:
+      type: object
+      description: Compact non-sensitive search hit safe across RBAC boundaries.
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        label:
+          type: string
+        status:
+          type: string
+        route:
+          type: string
+      required:
+      - code
+      - id
+      - label
+      - route
+      - status
+    SeverityEnum:
+      enum:
+      - info
+      - success
+      - warning
+      - danger
+      type: string
+      description: |-
+        * `info` - info
+        * `success` - success
+        * `warning` - warning
+        * `danger` - danger
     ShortageProposalRequest:
       type: object
       description: Input payload for proposing a requisition from material shortages.
@@ -5026,6 +5421,18 @@ components:
       required:
       - needed_quantity
       - product_id
+    StateEnum:
+      enum:
+      - completed
+      - current
+      - pending
+      - cancelled
+      type: string
+      description: |-
+        * `completed` - completed
+        * `current` - current
+        * `pending` - pending
+        * `cancelled` - cancelled
     StockAdjustment:
       type: object
       description: Input validation for cycle-count / shrinkage adjustment.
@@ -5334,6 +5741,19 @@ components:
       - last_login
       - role
       - username
+    ValuationByTypeItem:
+      type: object
+      description: Aggregated stock value grouped by product category.
+      properties:
+        product_type:
+          type: string
+        total_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,12}(?:\.\d{0,2})?$
+      required:
+      - product_type
+      - total_value
     Warehouse:
       type: object
       description: Warehouse output representation.

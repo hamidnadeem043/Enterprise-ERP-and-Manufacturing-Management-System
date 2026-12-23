@@ -1,5 +1,5 @@
 """Read-only query helpers for suppliers, requisitions, POs, and goods receipts."""
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.procurement.models import (
     GoodsReceipt,
@@ -18,6 +18,7 @@ def list_requisitions(
     *,
     company_code: str,
     status: str | None = None,
+    search: str | None = None,
 ) -> QuerySet[PurchaseRequisition]:
     """Return purchase requisitions scoped to the caller's company."""
     qs = (
@@ -28,6 +29,9 @@ def list_requisitions(
     )
     if status:
         qs = qs.filter(status=status)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(requisition_number__icontains=term) | Q(reason__icontains=term))
     return qs
 
 
@@ -35,6 +39,7 @@ def list_purchase_orders(
     *,
     company_code: str,
     status: str | None = None,
+    search: str | None = None,
 ) -> QuerySet[PurchaseOrder]:
     """Return purchase orders scoped to the caller's company."""
     qs = (
@@ -47,6 +52,9 @@ def list_purchase_orders(
     )
     if status:
         qs = qs.filter(status=status)
+    term = (search or "").strip()
+    if term:
+        qs = qs.filter(Q(po_number__icontains=term) | Q(supplier__name__icontains=term))
     return qs
 
 

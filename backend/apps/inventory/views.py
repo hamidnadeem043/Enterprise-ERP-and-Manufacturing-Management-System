@@ -106,6 +106,7 @@ class ProductListCreateView(generics.ListCreateAPIView):
         return list_products(
             company_code=self.request.user.company_code,
             product_type=product_type,
+            search=self.request.query_params.get("search"),
         )
 
     @extend_schema(request=ProductCreateSerializer, responses={201: ProductSerializer})
@@ -179,6 +180,7 @@ class StockBalanceListView(generics.ListAPIView):
             company_code=self.request.user.company_code,
             product_id=self.request.query_params.get("product_id"),
             warehouse_id=self.request.query_params.get("warehouse_id"),
+            search=self.request.query_params.get("search"),
         )
 
 
