@@ -79,7 +79,7 @@ jobs:
           POSTGRES_PORT: "5432"
         run: pytest --cov=apps --cov=config --cov-report=term-missing
 
-      - name: Validate OpenAPI schema generation
+      - name: Validate OpenAPI schema generation and freshness
         env:
           CI: "true"
           DJANGO_SETTINGS_MODULE: config.settings.test
@@ -88,7 +88,9 @@ jobs:
           POSTGRES_APP_PASSWORD: ci_ephemeral_postgres_password
           POSTGRES_HOST: localhost
           POSTGRES_PORT: "5432"
-        run: python manage.py spectacular --file /tmp/openapi.yaml --validate
+        run: |
+          python manage.py spectacular --file /tmp/openapi.yaml --validate
+          diff -u ../docs/api/openapi.yaml /tmp/openapi.yaml
 
   frontend:
     name: Frontend Lint, Typecheck, Audit & Tests
@@ -109,17 +111,27 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check OpenAPI TypeScript types are up to date
+        run: |
+          npx openapi-typescript ../docs/api/openapi.yaml -o /tmp/schema.d.ts
+          diff -u src/api/schema.d.ts /tmp/schema.d.ts
+
       - name: Lint (ESLint)
         run: npm run lint
 
       - name: Typecheck (TypeScript)
         run: npm run typecheck
 
-      - name: Unit tests (Vitest)
+      - name: Unit & accessibility tests (Vitest + axe)
         run: npm test
 
       - name: Build bundle
         run: npm run build
+
+      - name: Build Storybook
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: "1"
+        run: npm run build-storybook
 
       - name: Dependency audit (npm audit)
         run: npm audit --audit-level=high

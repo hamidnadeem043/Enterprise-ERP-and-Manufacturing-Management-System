@@ -1,0 +1,99 @@
+:root {
+  /* Light theme — 60% Neutrals */
+  --color-bg: #F6F7F9;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F0F2F5;
+
+  /* 30% Structural Secondary */
+  --color-border: #E1E5EB;
+  --color-border-control: #7B8596;
+  --color-page-title: #1F3864;
+  --color-text: #1B2430;
+  --color-text-secondary: #5B6676;
+  --color-text-placeholder: #8791A1;
+
+  /* Sidebar Rail (220px Dark Navy) */
+  --color-sidebar-bg: #0F1B2D;
+  --color-sidebar-heading: #8EA0B8;
+  --color-sidebar-text: #C9D3E3;
+  --color-sidebar-active: #1D3557;
+  --color-sidebar-active-text: #FFFFFF;
+
+  /* 10% Brand Blue & Accent Teal */
+  --color-primary: #1D4E89;
+  --color-primary-hover: #163D6E;
+  --color-primary-tint: #E8F0FA;
+  --color-primary-text: #1D4E89;
+  --color-accent: #0F8B8D;
+  --color-accent-text: #0B6E70;
+  --color-accent-tint: #E6F4F4;
+
+  /* Semantic */
+  --color-success: #1E7F4F;
+  --color-success-text: #186A42;
+  --color-success-tint: #E6F4EC;
+  --color-warning: #B45309;
+  --color-warning-text: #92400E;
+  --color-warning-tint: #FEF3C7;
+  --color-warning-card-bg: #FEF3C7;
+  --color-warning-card-border: #E5C76B;
+  --color-danger: #B42318;
+  --color-danger-text: #B42318;
+  --color-danger-tint: #FDECEA;
+
+  /* Shape, Spacing, Motion */
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --shadow-overlay: 0 4px 16px rgba(15, 27, 45, 0.12);
+  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --focus-ring: #1D4E89;
+}
+
+.dark {
+  --color-bg: #0B1220;
+  --color-surface: #111C2D;
+  --color-surface-subtle: #17253B;
+
+  --color-border: #24344D;
+  --color-border-control: #566985;
+  --color-page-title: #E6EDF6;
+  --color-text: #E6EDF6;
+  --color-text-secondary: #9FB0C7;
+  --color-text-placeholder: #6E809B;
+
+  --color-sidebar-bg: #09111E;
+  --color-sidebar-heading: #8EA0B8;
+  --color-sidebar-text: #C9D3E3;
+  --color-sidebar-active: #1D3557;
+  --color-sidebar-active-text: #FFFFFF;
+
+  --color-primary: #2B6CB0;
+  --color-primary-hover: #1F5696;
+  --color-primary-tint: #172B49;
+  --color-primary-text: #7AB3F5;
+  --color-accent: #38B2B5;
+  --color-accent-text: #38B2B5;
+  --color-accent-tint: #112F34;
+
+  --color-success: #34D399;
+  --color-success-text: #6EE7B7;
+  --color-success-tint: #0F2E22;
+  --color-warning: #F59E0B;
+  --color-warning-text: #FCD34D;
+  --color-warning-tint: #33220B;
+  --color-warning-card-bg: #33220B;
+  --color-warning-card-border: #785219;
+  --color-danger: #F87171;
+  --color-danger-text: #FCA5A5;
+  --color-danger-tint: #3B1518;
+
+  --shadow-overlay: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --focus-ring: #60A5FA;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .dark {
+    --transition-fast: 0ms;
+  }
+}
