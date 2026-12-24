@@ -47,6 +47,11 @@ export interface AuthHandlers {
 
 let handlers: AuthHandlers = {};
 let inflightRefresh: Promise<string | null> | null = null;
+let cachedCsrfToken: string | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  cachedCsrfToken = token;
+}
 
 export function configureApiAuthHandlers(nextHandlers: AuthHandlers): void {
   handlers = nextHandlers;
@@ -68,8 +73,12 @@ function readCookie(name: string): string | null {
 }
 
 export async function ensureCsrfToken(): Promise<string> {
+  if (cachedCsrfToken) {
+    return cachedCsrfToken;
+  }
   const existing = readCookie("csrftoken");
   if (existing) {
+    cachedCsrfToken = existing;
     return existing;
   }
   const resp = await fetch("/api/v1/accounts/auth/csrf/", {
@@ -77,12 +86,21 @@ export async function ensureCsrfToken(): Promise<string> {
     credentials: "same-origin",
   });
   if (resp.ok) {
-    const data = (await resp.json().catch(() => ({}))) as { csrfToken?: string };
-    if (data.csrfToken) {
-      return data.csrfToken;
+    const data = (await resp.json().catch(() => ({}))) as {
+      csrf_token?: string;
+      csrfToken?: string;
+    };
+    const token = data.csrf_token ?? data.csrfToken;
+    if (token) {
+      cachedCsrfToken = token;
+      return token;
     }
   }
-  return readCookie("csrftoken") ?? "";
+  const fallback = readCookie("csrftoken") ?? "";
+  if (fallback) {
+    cachedCsrfToken = fallback;
+  }
+  return fallback;
 }
 
 async function parseErrorResponse(resp: Response): Promise<ApiError> {
@@ -103,40 +121,51 @@ async function parseErrorResponse(resp: Response): Promise<ApiError> {
   });
 }
 
+export type AuthUserPayload = paths["/api/v1/accounts/me/"]["get"]["responses"][200]["content"]["application/json"];
+
+export interface SessionRestoreResult {
+  access: string;
+  user?: AuthUserPayload;
+}
+
+export async function refreshSessionWithUser(): Promise<SessionRestoreResult | null> {
+  try {
+    const csrfToken = await ensureCsrfToken();
+    const resp = await fetch("/api/v1/accounts/auth/refresh/", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
+      },
+      body: JSON.stringify({}),
+    });
+    if (!resp.ok) {
+      clearAccessToken();
+      return null;
+    }
+    const data = (await resp.json()) as { access?: string; user?: AuthUserPayload };
+    if (!data.access) {
+      clearAccessToken();
+      return null;
+    }
+    setAccessToken(data.access);
+    return { access: data.access, user: data.user };
+  } catch {
+    clearAccessToken();
+    return null;
+  }
+}
+
 export async function refreshAccessToken(): Promise<string | null> {
   if (inflightRefresh) {
     return inflightRefresh;
   }
-  inflightRefresh = (async () => {
-    try {
-      const csrfToken = await ensureCsrfToken();
-      const resp = await fetch("/api/v1/accounts/auth/refresh/", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          ...(csrfToken ? { "X-CSRFToken": csrfToken } : {}),
-        },
-        body: JSON.stringify({}),
-      });
-      if (!resp.ok) {
-        clearAccessToken();
-        return null;
-      }
-      const data = (await resp.json()) as { access?: string };
-      if (!data.access) {
-        clearAccessToken();
-        return null;
-      }
-      setAccessToken(data.access);
-      return data.access;
-    } catch {
-      clearAccessToken();
-      return null;
-    } finally {
+  inflightRefresh = refreshSessionWithUser()
+    .then((res) => res?.access ?? null)
+    .finally(() => {
       inflightRefresh = null;
-    }
-  })();
+    });
   return inflightRefresh;
 }
 
@@ -239,6 +268,7 @@ export async function logoutSession(): Promise<void> {
       body: JSON.stringify({}),
     });
   } finally {
+    cachedCsrfToken = null;
     clearAccessToken();
   }
 }

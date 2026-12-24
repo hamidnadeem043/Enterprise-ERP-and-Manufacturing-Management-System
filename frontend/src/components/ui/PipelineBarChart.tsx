@@ -22,7 +22,7 @@ export function PipelineBarChart({ title, stages }: PipelineBarChartProps) {
       <h2 className="mt-0 mb-4 text-[15px] font-semibold text-ink">{title}</h2>
       <div className="space-y-3.5">
         {stages.map((stage) => {
-          const pct = Math.max(4, Math.round((stage.count / maxVal) * 100));
+          const pct = stage.count === 0 ? 0 : Math.max(4, Math.round((stage.count / maxVal) * 100));
           const isInvoiced = stage.key === "invoiced";
 
           return (
@@ -39,13 +39,13 @@ export function PipelineBarChart({ title, stages }: PipelineBarChartProps) {
                 aria-valuemin={0}
                 aria-valuemax={maxVal}
               >
-                <div
-                  className={cn(
-                    "h-full rounded-control transition-all duration-150",
-                    isInvoiced ? "bg-accent" : "bg-primary"
-                  )}
-                  style={{ width: stage.count === 0 ? "0%" : `${pct}%` }}
-                />
+                <svg
+                  className={cn("block h-3.5 w-full", isInvoiced ? "fill-accent" : "fill-primary")}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <rect x="0" y="0" width={`${pct}%`} height="14" rx="4" />
+                </svg>
               </div>
               <span className="text-end text-[13px] font-semibold tabular-nums text-ink">
                 {stage.count}
