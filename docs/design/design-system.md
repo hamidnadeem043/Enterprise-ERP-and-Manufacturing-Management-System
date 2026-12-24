@@ -32,17 +32,20 @@
 | `--color-primary` | `#1D4E89` | Brand 10% | Primary buttons, avatar badge, pending KPI figure, pipeline bars |
 | `--color-primary-hover` | `#163D6E` | Brand 10% | Primary button/link hover fill |
 | `--color-primary-tint` | `#E8F0FA` | Brand 10% | Pipeline track background, `Awaiting approval` / info badge fill |
+| `--color-primary-text` | `#1D4E89` | Brand 10% | Primary link/KPI/badge text (`>= 4.5:1`) |
 | `--color-accent` | `#0F8B8D` | Accent 10% | `Invoiced` bar / chart accent (`4.12:1` graphic) |
 | `--color-accent-text` | `#0B6E70` | Accent 10% | Accessible teal text & solid fill (`>= 4.5:1`) |
 | `--color-accent-tint` | `#E6F4F4` | Accent 10% | Teal pipeline track & accent tint |
 | `--color-success` | `#1E7F4F` | Semantic | Completed icons, positive chart values |
 | `--color-success-text` | `#186A42` | Semantic | `Ready to dispatch` / `Paid` badge text on tint (`>= 4.5:1`) |
 | `--color-success-tint` | `#E6F4EC` | Semantic | Success badge background |
+| `--color-warning` | `#B45309` | Semantic | Warning accent border / chart bar |
 | `--color-warning-card-bg` | `#FEF3C7` | Semantic | `Below reorder level` warning KPI card background |
 | `--color-warning-card-border` | `#E5C76B` | Semantic | Subtle warm amber border on warning KPI card |
 | `--color-warning-text` | `#92400E` | Semantic | Warning KPI title/figure & `Overdue` badge text on `#FEF3C7` (`6.37:1`) |
 | `--color-warning-tint` | `#FEF3C7` | Semantic | Warning badge background |
-| `--color-danger` | `#B42318` | Semantic | `Shortage` / `Cancelled` badge text, destructive action buttons |
+| `--color-danger` | `#B42318` | Semantic | Destructive action buttons and danger accent |
+| `--color-danger-text` | `#B42318` | Semantic | `Shortage` / `Cancelled` badge text and form validation errors |
 | `--color-danger-tint` | `#FDECEA` | Semantic | Danger badge & error banner background |
 
 ### 1.2 Dark Theme Tokens (`.dark` class toggle on `<html>`)
@@ -57,16 +60,30 @@
 | `--color-page-title` | `#E6EDF6` | Structural 30% | Adapted high-contrast page title for dark canvas |
 | `--color-text` | `#E6EDF6` | Structural 30% | Primary body & table text |
 | `--color-text-secondary` | `#9FB0C7` | Structural 30% | Muted subtitles & labels |
+| `--color-text-placeholder` | `#6E809B` | Structural 30% | Input placeholders only |
 | `--color-sidebar-bg` | `#09111E` | Structural 30% | Navigation rail |
+| `--color-sidebar-heading` | `#8EA0B8` | Structural 30% | Sidebar group labels |
+| `--color-sidebar-text` | `#C9D3E3` | Structural 30% | Sidebar navigation labels and icons |
 | `--color-sidebar-active` | `#1D3557` | Structural 30% | Active item tint |
-| `--color-primary` | `#2B6CB0` | Brand 10% | Primary button/bar fill |
+| `--color-sidebar-active-text` | `#FFFFFF` | Structural 30% | Active sidebar item text |
+| `--color-primary` | `#245C99` | Brand 10% | Primary button fill (`>= 4.5:1` with white label) |
+| `--color-primary-hover` | `#1C4B7D` | Brand 10% | Primary button hover fill |
+| `--color-primary-tint` | `#172B49` | Brand 10% | Info badge background & pipeline track |
 | `--color-primary-text` | `#7AB3F5` | Brand 10% | Links & pending-approval highlight number |
-| `--color-accent` | `#38B2B5` | Accent 10% | Teal bar/accent in dark mode |
+| `--color-accent` | `#0E7D80` | Accent 10% | Teal bar/accent fill (`>= 4.5:1` with white label) |
+| `--color-accent-text` | `#38B2B5` | Accent 10% | Teal text & highlight on dark surfaces |
+| `--color-accent-tint` | `#112F34` | Accent 10% | Teal track background |
+| `--color-success` | `#18794E` | Semantic | Completed fill |
+| `--color-success-text` | `#6EE7B7` | Semantic | Foreground on `#0F2E22` tint |
+| `--color-success-tint` | `#0F2E22` | Semantic | Success badge background |
+| `--color-warning` | `#B45309` | Semantic | Warning border/accent |
 | `--color-warning-card-bg` | `#33220B` | Semantic | Below-reorder warning KPI card background |
 | `--color-warning-card-border` | `#785219` | Semantic | Warning KPI card border |
-| `--color-success-text` | `#6EE7B7` | Semantic | Foreground on `#0F2E22` tint |
 | `--color-warning-text` | `#FCD34D` | Semantic | Foreground on `#33220B` tint |
+| `--color-warning-tint` | `#33220B` | Semantic | Warning badge background |
+| `--color-danger` | `#B91C1C` | Semantic | Destructive button fill (`>= 4.5:1` with white label) |
 | `--color-danger-text` | `#FCA5A5` | Semantic | Foreground on `#3B1518` tint |
+| `--color-danger-tint` | `#3B1518` | Semantic | Danger badge & banner background |
 
 ---
 
@@ -100,6 +117,11 @@ Calculated via WCAG relative luminance (`(L1 + 0.05) / (L2 + 0.05)`):
 | Dark success `#6EE7B7` on `#0F2E22` | `#6EE7B7` / `#0F2E22` | **9.61:1** | `>= 4.5:1` | Pass (AAA) |
 | Dark warning `#FCD34D` on `#33220B` | `#FCD34D` / `#33220B` | **10.60:1** | `>= 4.5:1` | Pass (AAA) |
 | Dark danger `#FCA5A5` on `#3B1518` | `#FCA5A5` / `#3B1518` | **8.47:1** | `>= 4.5:1` | Pass (AAA) |
+| White on Dark primary `#245C99` | `#FFFFFF` / `#245C99` | **6.85:1** | `>= 4.5:1` | Pass (AA) |
+| White on Dark danger `#B91C1C` | `#FFFFFF` / `#B91C1C` | **6.47:1** | `>= 4.5:1` | Pass (AA) |
+| White on Dark success `#18794E` | `#FFFFFF` / `#18794E` | **5.45:1** | `>= 4.5:1` | Pass (AA) |
+| White on Dark accent `#0E7D80` | `#FFFFFF` / `#0E7D80` | **4.93:1** | `>= 4.5:1` | Pass (AA) |
+| Dark info `#7AB3F5` on `#172B49` | `#7AB3F5` / `#172B49` | **6.44:1** | `>= 4.5:1` | Pass (AA) |
 
 ---
 
