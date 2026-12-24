@@ -189,6 +189,7 @@ REST_FRAMEWORK = {
         "user": "300/minute",
         "login": "5/minute",
         "search": "60/minute",
+        "session": "60/minute",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 25,

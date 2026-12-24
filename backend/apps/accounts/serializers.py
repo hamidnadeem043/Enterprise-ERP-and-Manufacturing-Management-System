@@ -48,6 +48,12 @@ class CsrfTokenResponseSerializer(serializers.Serializer):
     csrf_token = serializers.CharField()
 
 
+class SessionStatusResponseSerializer(serializers.Serializer):
+    """Non-mutating boolean response for SPA boot session check."""
+
+    authenticated = serializers.BooleanField()
+
+
 class MessageResponseSerializer(serializers.Serializer):
     """Simple confirmation response payload."""
 

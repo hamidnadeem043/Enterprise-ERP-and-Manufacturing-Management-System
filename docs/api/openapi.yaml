@@ -73,6 +73,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
           description: ''
+  /api/v1/accounts/auth/session/:
+    get:
+      operationId: accounts_auth_session_retrieve
+      description: Non-mutating boot check for whether an HttpOnly refresh session
+        cookie is valid.
+      tags:
+      - accounts
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionStatusResponse'
+          description: ''
   /api/v1/accounts/me/:
     get:
       operationId: accounts_me_retrieve
@@ -5357,6 +5371,14 @@ components:
       - label
       - route
       - status
+    SessionStatusResponse:
+      type: object
+      description: Non-mutating boolean response for SPA boot session check.
+      properties:
+        authenticated:
+          type: boolean
+      required:
+      - authenticated
     SeverityEnum:
       enum:
       - info

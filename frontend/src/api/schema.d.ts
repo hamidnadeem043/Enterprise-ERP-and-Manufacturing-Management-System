@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounts/auth/session/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Non-mutating boot check for whether an HttpOnly refresh session cookie is valid. */
+        get: operations["accounts_auth_session_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounts/me/": {
         parameters: {
             query?: never;
@@ -2629,6 +2646,10 @@ export interface components {
             status: string;
             route: string;
         };
+        /** @description Non-mutating boolean response for SPA boot session check. */
+        SessionStatusResponse: {
+            authenticated: boolean;
+        };
         /**
          * @description * `info` - info
          *     * `success` - success
@@ -3004,6 +3025,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    accounts_auth_session_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatusResponse"];
                 };
             };
         };

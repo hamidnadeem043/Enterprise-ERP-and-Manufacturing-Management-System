@@ -361,3 +361,72 @@ def test_csrf_endpoint_inactive_login_missing_refresh_and_password_change(active
         HTTP_X_CSRFTOKEN=login_resp.json()["csrf_token"],
     )
     assert inactive_refresh.status_code == 401
+
+
+@pytest.mark.django_db
+def test_session_check_non_mutating_no_info_leak_and_throttled(active_user):
+    client = APIClient()
+
+    # 1. No cookie -> 200 {"authenticated": False} (no 401 console noise)
+    no_cookie = client.get("/api/v1/accounts/auth/session/")
+    assert no_cookie.status_code == 200
+    assert no_cookie.json() == {"authenticated": False}
+
+    # 2. Malformed/invalid cookie -> identical 200 {"authenticated": False} (zero leak)
+    client.cookies[settings.JWT_REFRESH_COOKIE_NAME] = "not-a-valid-jwt"
+    bad_cookie = client.get("/api/v1/accounts/auth/session/")
+    assert bad_cookie.status_code == 200
+    assert bad_cookie.json() == {"authenticated": False}
+
+    # 3. Valid login -> 200 {"authenticated": True}, does NOT blacklist/rotate cookie
+    login_resp = client.post(
+        "/api/v1/accounts/auth/login/",
+        {"username": "planner_one", "password": STRONG_PASSWORD},
+        format="json",
+    )
+    assert login_resp.status_code == 200
+    csrf_tok = login_resp.json()["csrf_token"]
+
+    sess_ok = client.get("/api/v1/accounts/auth/session/")
+    assert sess_ok.status_code == 200
+    assert sess_ok.json() == {"authenticated": True}
+
+    # Refresh still works with the exact cookie checked above (not blacklisted)
+    refresh_ok = client.post(
+        "/api/v1/accounts/auth/refresh/",
+        {},
+        format="json",
+        HTTP_X_CSRFTOKEN=csrf_tok,
+    )
+    assert refresh_ok.status_code == 200
+
+    # 4. Deactivated user -> 200 {"authenticated": False}
+    active_user.is_active = False
+    active_user.save(update_fields=["is_active"])
+    sess_inactive = client.get("/api/v1/accounts/auth/session/")
+    assert sess_inactive.status_code == 200
+    assert sess_inactive.json() == {"authenticated": False}
+
+    # 5. Locked user -> 200 {"authenticated": False}
+    active_user.is_active = True
+    active_user.locked_until = timezone.now() + timedelta(minutes=15)
+    active_user.save(update_fields=["is_active", "locked_until"])
+    sess_locked = client.get("/api/v1/accounts/auth/session/")
+    assert sess_locked.status_code == 200
+    assert sess_locked.json() == {"authenticated": False}
+
+    # 6. Rate limiting (session throttle)
+    with override_settings(
+        REST_FRAMEWORK={
+            **settings.REST_FRAMEWORK,
+            "DEFAULT_THROTTLE_RATES": {
+                **settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+                "session": "3/minute",
+            },
+        }
+    ):
+        cache.clear()
+        for _ in range(3):
+            assert client.get("/api/v1/accounts/auth/session/").status_code == 200
+        throttled = client.get("/api/v1/accounts/auth/session/")
+        assert throttled.status_code == 429

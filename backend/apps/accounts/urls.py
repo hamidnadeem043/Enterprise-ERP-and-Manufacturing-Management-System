@@ -8,6 +8,7 @@ from apps.accounts.views import (
     LogoutView,
     MeView,
     RefreshView,
+    SessionStatusView,
     UserDetailView,
     UserListCreateView,
     UserUnlockView,
@@ -17,6 +18,7 @@ app_name = "accounts"
 
 urlpatterns = [
     path("auth/csrf/", CsrfTokenView.as_view(), name="auth-csrf"),
+    path("auth/session/", SessionStatusView.as_view(), name="auth-session"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),

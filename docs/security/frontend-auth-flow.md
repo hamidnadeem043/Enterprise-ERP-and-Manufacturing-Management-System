@@ -20,13 +20,15 @@ App Boot / Page Reload
    ▼
 AuthProvider mounts (status = "initializing")
    │
-   ├─► 1. GET /api/v1/accounts/auth/csrf/  (sets csrftoken cookie + returns csrfToken)
-   ├─► 2. POST /api/v1/accounts/auth/refresh/
-   │        Headers: X-CSRFToken: <csrf_token>, Cookie: erp_refresh_token (HttpOnly)
+   ├─► 1. GET /api/v1/accounts/auth/session/  (non-mutating, throttled; returns 200 {"authenticated": bool})
+   │        ├─ false -> clearAccessToken(), status = "unauthenticated" -> /login (zero spurious 401s)
+   │        └─ true  -> GET /api/v1/accounts/auth/csrf/
+   │                 -> POST /api/v1/accounts/auth/refresh/
+   │                    Headers: X-CSRFToken: <csrf_token>, Cookie: erp_refresh_token (HttpOnly)
    │
    ├── 200 OK ──► setAccessToken(res.access), setUser(res.user), status = "authenticated"
    │
-   └── 401/403 ─► clearAccessToken(), setUser(null), status = "unauthenticated" -> /login
+   └── false / 401/403 ─► clearAccessToken(), setUser(null), status = "unauthenticated" -> /login
 ```
 
 ### 2.1 Login (`POST /api/v1/accounts/auth/login/`)

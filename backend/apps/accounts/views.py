@@ -18,6 +18,7 @@ from apps.accounts.serializers import (
     LoginRequestSerializer,
     LoginResponseSerializer,
     MessageResponseSerializer,
+    SessionStatusResponseSerializer,
     UserCreateSerializer,
     UserPublicSerializer,
     UserUpdateSerializer,
@@ -25,13 +26,14 @@ from apps.accounts.serializers import (
 from apps.accounts.services import (
     authenticate_and_issue_tokens,
     change_own_password,
+    check_refresh_cookie_session,
     create_user,
     logout_user,
     refresh_access_token,
     unlock_user,
     update_user,
 )
-from apps.accounts.throttles import LoginRateThrottle
+from apps.accounts.throttles import LoginRateThrottle, SessionRateThrottle
 
 
 def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
@@ -64,6 +66,19 @@ class CsrfTokenView(APIView):
     def get(self, request):
         token = get_token(request)
         return Response({"csrf_token": token}, status=status.HTTP_200_OK)
+
+
+class SessionStatusView(APIView):
+    """Non-mutating boot check for whether an HttpOnly refresh session cookie is valid."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [SessionRateThrottle]
+
+    @extend_schema(responses=SessionStatusResponseSerializer, auth=[])
+    def get(self, request):
+        raw_refresh = request.COOKIES.get(settings.JWT_REFRESH_COOKIE_NAME)
+        is_authenticated = check_refresh_cookie_session(raw_refresh_token=raw_refresh)
+        return Response({"authenticated": is_authenticated}, status=status.HTTP_200_OK)
 
 
 class LoginView(APIView):

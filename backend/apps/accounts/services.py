@@ -153,6 +153,31 @@ def authenticate_and_issue_tokens(
     raise error_to_raise
 
 
+def check_refresh_cookie_session(*, raw_refresh_token: str | None) -> bool:
+    """Return True if a non-blacklisted, active-user refresh cookie exists without mutating it."""
+    if not raw_refresh_token:
+        return False
+
+    try:
+        token = RefreshToken(raw_refresh_token)
+        token.check_blacklist()
+        user_id = token.get("user_id")
+    except TokenError:
+        return False
+
+    if not user_id:
+        return False
+
+    user = (
+        User.objects.filter(id=user_id)
+        .only("id", "is_active", "locked_until")
+        .first()
+    )
+    if user is None or not user.is_active or user.is_locked:
+        return False
+    return True
+
+
 def refresh_access_token(
     *,
     raw_refresh_token: str | None,
