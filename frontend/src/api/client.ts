@@ -128,6 +128,22 @@ export interface SessionRestoreResult {
   user?: AuthUserPayload;
 }
 
+export async function checkSessionStatus(): Promise<boolean> {
+  try {
+    const resp = await fetch("/api/v1/accounts/auth/session/", {
+      method: "GET",
+      credentials: "same-origin",
+    });
+    if (!resp.ok) {
+      return false;
+    }
+    const data = (await resp.json().catch(() => ({}))) as { authenticated?: boolean };
+    return Boolean(data.authenticated);
+  } catch {
+    return false;
+  }
+}
+
 export async function refreshSessionWithUser(): Promise<SessionRestoreResult | null> {
   try {
     const csrfToken = await ensureCsrfToken();

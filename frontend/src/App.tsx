@@ -53,7 +53,7 @@ function PageLoadingFallback() {
 }
 
 function AuthenticatedLayout({ children }: { children: ReactNode }) {
-  const { user, status, logout, theme, toggleTheme } = useAuth();
+  const { user, status, signedOutExplicitly, logout, theme, toggleTheme } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchInput, setSearchInput] = useState("");
@@ -67,7 +67,13 @@ function AuthenticatedLayout({ children }: { children: ReactNode }) {
   }
 
   if (status === "unauthenticated" || !user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={signedOutExplicitly ? null : { from: location.pathname + location.search }}
+      />
+    );
   }
 
   return (

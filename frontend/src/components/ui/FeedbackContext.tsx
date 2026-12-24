@@ -49,9 +49,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
     setConfirmLoading(true);
     try {
       await confirmState.onConfirm();
-      setConfirmState(null);
+    } catch {
+      // Caller handles surfacing errors (e.g., error toast); close dialog cleanly.
     } finally {
       setConfirmLoading(false);
+      setConfirmState(null);
     }
   };
 

@@ -7,13 +7,16 @@ describe("App boot and auth gate", () => {
     vi.restoreAllMocks();
   });
 
-  it("attempts silent cookie refresh on boot and redirects unauthenticated user to /login", async () => {
+  it("checks /auth/session/ on boot without triggering spurious 401 and redirects to /login when false", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes("/auth/csrf/")) {
-        return new Response(JSON.stringify({ csrf_token: "test-csrf" }), { status: 200 });
+      if (url.includes("/auth/session/")) {
+        return new Response(JSON.stringify({ authenticated: false }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
-      return new Response(JSON.stringify({ error: { code: "not_authenticated" } }), { status: 401 });
+      return new Response(JSON.stringify({ detail: "unexpected call" }), { status: 500 });
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -26,9 +29,11 @@ describe("App boot and auth gate", () => {
     expect(heading).toBeInTheDocument();
 
     await waitFor(() => {
-      const refreshCall = fetchMock.mock.calls.find(([u]) => String(u).includes("/auth/refresh/"));
-      expect(refreshCall).toBeDefined();
+      const sessionCall = fetchMock.mock.calls.find(([u]) => String(u).includes("/auth/session/"));
+      expect(sessionCall).toBeDefined();
     });
+    const refreshCall = fetchMock.mock.calls.find(([u]) => String(u).includes("/auth/refresh/"));
+    expect(refreshCall).toBeUndefined();
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
   });

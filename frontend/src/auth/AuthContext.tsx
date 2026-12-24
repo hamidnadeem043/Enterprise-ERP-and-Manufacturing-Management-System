@@ -10,6 +10,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ApiError,
   apiRequest,
+  checkSessionStatus,
   configureApiAuthHandlers,
   ensureCsrfToken,
   logoutSession,
@@ -34,6 +35,7 @@ export type AuthStatus = "initializing" | "authenticated" | "unauthenticated";
 interface AuthContextValue {
   user: AuthUser | null;
   status: AuthStatus;
+  signedOutExplicitly: boolean;
   theme: "light" | "dark";
   lastForbiddenError: ApiError | null;
   clearForbiddenError: () => void;
@@ -59,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [status, setStatus] = useState<AuthStatus>("initializing");
+  const [signedOutExplicitly, setSignedOutExplicitly] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [lastForbiddenError, setLastForbiddenError] = useState<ApiError | null>(null);
 
@@ -96,6 +99,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     (async () => {
+      const hasSession = await checkSessionStatus();
+      if (!active) {
+        return;
+      }
+      if (!hasSession) {
+        clearAccessToken();
+        setUser(null);
+        setStatus("unauthenticated");
+        return;
+      }
       const restored = await refreshSessionWithUser();
       if (!active) {
         return;
@@ -145,6 +158,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setCsrfToken(res.csrf_token);
     }
     const nextUser = normalizeUser(res.user);
+    setSignedOutExplicitly(false);
     setLastForbiddenError(null);
     setUser(nextUser);
     setStatus("authenticated");
@@ -152,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    setSignedOutExplicitly(true);
     await logoutSession();
     queryClient.clear();
     setLastForbiddenError(null);
@@ -164,6 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         status,
+        signedOutExplicitly,
         theme,
         lastForbiddenError,
         clearForbiddenError,

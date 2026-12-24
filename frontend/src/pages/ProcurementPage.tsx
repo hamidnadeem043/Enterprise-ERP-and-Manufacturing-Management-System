@@ -139,6 +139,7 @@ export default function ProcurementPage() {
   const { pushToast, confirmAction } = useFeedback();
   const queryClient = useQueryClient();
 
+  const [activeTab, setActiveTab] = useState<"requisitions" | "purchase-orders">("requisitions");
   const [search, setSearch] = useState("");
   const [selectedReq, setSelectedReq] = useState<PurchaseRequisition | null>(null);
   const [selectedPo, setSelectedPo] = useState<PurchaseOrder | null>(null);
@@ -268,6 +269,7 @@ export default function ProcurementPage() {
         const po = res as PurchaseOrder;
         setSelectedReq(null);
         setSelectedPo(po);
+        setActiveTab("purchase-orders");
         pushToast({
           tone: "success",
           title: "Purchase order created",
@@ -390,7 +392,11 @@ export default function ProcurementPage() {
         </Field>
       </Panel>
 
-      <Tabs.Root defaultValue="requisitions" className="space-y-4">
+      <Tabs.Root
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "requisitions" | "purchase-orders")}
+        className="space-y-4"
+      >
         <Tabs.List className="flex gap-2 border-b border-border pb-2" aria-label="Procurement views">
           <Tabs.Trigger
             value="requisitions"
@@ -632,25 +638,32 @@ export default function ProcurementPage() {
                 <div className="flex flex-wrap gap-2">
                   {activePo.status === "draft" && canManagePo && (
                     <>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() =>
-                          confirmAction({
-                            title: `Issue ${activePo.po_number}?`,
-                            description: `Locks unit cost snapshots and sends PO (${formatMoney(activePo.total_amount, activePo.currency)}) to ${activePo.supplier_name}.`,
-                            confirmLabel: "Issue PO",
-                            onConfirm: async () => {
-                              await poActionMutation.mutateAsync({
-                                poId: activePo.id,
-                                action: "issue",
-                              });
-                            },
-                          })
-                        }
-                      >
-                        Issue PO
-                      </Button>
+                      {user?.id !== activePo.created_by ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() =>
+                            confirmAction({
+                              title: `Issue ${activePo.po_number}?`,
+                              description: `Locks unit cost snapshots and sends PO (${formatMoney(activePo.total_amount, activePo.currency)}) to ${activePo.supplier_name}.`,
+                              confirmLabel: "Issue PO",
+                              onConfirm: async () => {
+                                await poActionMutation.mutateAsync({
+                                  poId: activePo.id,
+                                  action: "issue",
+                                });
+                              },
+                            })
+                          }
+                        >
+                          Issue PO
+                        </Button>
+                      ) : (
+                        <StatusBadge
+                          label="Separation of duties: creator cannot issue"
+                          severity="warning"
+                        />
+                      )}
                       <Button
                         variant="danger"
                         size="sm"
