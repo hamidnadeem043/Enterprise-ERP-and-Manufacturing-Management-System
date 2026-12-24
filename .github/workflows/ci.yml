@@ -116,6 +116,9 @@ jobs:
           npx openapi-typescript ../docs/api/openapi.yaml -o /tmp/schema.d.ts
           diff -u src/api/schema.d.ts /tmp/schema.d.ts
 
+      - name: Verify design tokens and WCAG contrast ratios
+        run: python3 ../scripts/check_design_contrast.py
+
       - name: Lint (ESLint)
         run: npm run lint
 
@@ -135,3 +138,111 @@ jobs:
 
       - name: Dependency audit (npm audit)
         run: npm audit --audit-level=high
+
+  e2e:
+    name: Full Order-to-Cash Playwright E2E (Docker Compose)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Create ephemeral CI .env and export test credentials
+        run: |
+          python3 - <<'PY'
+          import pathlib, secrets
+          src = pathlib.Path(".env.example").read_text(encoding="utf-8")
+          replacements = {
+              "DJANGO_SETTINGS_MODULE": "config.settings.dev",
+              "DJANGO_SECRET_KEY": secrets.token_urlsafe(48),
+              "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1,backend",
+              "JWT_SIGNING_KEY": secrets.token_urlsafe(48),
+              "CORS_ALLOWED_ORIGINS": "http://localhost:8080",
+              "CSRF_TRUSTED_ORIGINS": "http://localhost:8080",
+              "POSTGRES_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+              "POSTGRES_APP_PASSWORD": secrets.token_urlsafe(24),
+              "METRICS_AUTH_TOKEN": secrets.token_urlsafe(24),
+              "GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+              "ERP_INITIAL_ADMIN_USERNAME": "ci_admin",
+              "ERP_INITIAL_ADMIN_EMAIL": "ci_admin@apex-erp.local",
+              "ERP_INITIAL_ADMIN_PASSWORD": f"CiAdm!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_SALES_PASSWORD": f"CiSal!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_WAREHOUSE_PASSWORD": f"CiWhs!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_PROCUREMENT_PASSWORD": f"CiPrc!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_PRODUCTION_PASSWORD": f"CiPrd!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_FINANCE_PASSWORD": f"CiFin!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_MANAGER_PASSWORD": f"CiMgr!{secrets.token_urlsafe(12)}9",
+              "ERP_DEV_ADMIN_PASSWORD": f"CiDev!{secrets.token_urlsafe(12)}9",
+          }
+          lines = []
+          for raw in src.splitlines():
+              if "=" in raw and not raw.strip().startswith("#"):
+                  k = raw.split("=", 1)[0].strip()
+                  if k in replacements:
+                      lines.append(f"{k}={replacements[k]}")
+                      continue
+              lines.append(raw)
+          pathlib.Path(".env").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          with open(pathlib.Path.home() / ".ci_e2e_env", "w", encoding="utf-8") as fh:
+              for role, key in (
+                  ("ADMIN", "ERP_INITIAL_ADMIN_PASSWORD"),
+                  ("SALES", "ERP_DEV_SALES_PASSWORD"),
+                  ("WAREHOUSE", "ERP_DEV_WAREHOUSE_PASSWORD"),
+                  ("PROCUREMENT", "ERP_DEV_PROCUREMENT_PASSWORD"),
+                  ("PRODUCTION", "ERP_DEV_PRODUCTION_PASSWORD"),
+                  ("FINANCE", "ERP_DEV_FINANCE_PASSWORD"),
+                  ("MANAGER", "ERP_DEV_MANAGER_PASSWORD"),
+              ):
+                  fh.write(f"E2E_{role}_PASS={replacements[key]}\n")
+              fh.write("E2E_ADMIN_USER=ci_admin\n")
+              fh.write("E2E_SALES_USER=dev_sales\n")
+          PY
+
+      - name: Start stack and seed synthetic data
+        run: |
+          docker compose up -d --build db backend frontend
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          docker compose exec -T backend python manage.py migrate
+          docker compose exec -T backend python manage.py create_initial_admin
+          docker compose exec -T backend python manage.py seed_demo_data
+          docker compose exec -T backend python manage.py seed_dev_users
+
+      - name: Install Playwright & Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright Order-to-Cash & Accessibility Suites
+        working-directory: frontend
+        run: |
+          set -a
+          source "$HOME/.ci_e2e_env"
+          set +a
+          export E2E_BASE_URL=http://localhost:8080
+          npx playwright test
+
+      - name: Upload Playwright traces and screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          retention-days: 7
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v

@@ -62,7 +62,7 @@ test.describe("Enterprise ERP UI: Security, A11y (Light & Dark), RTL & Screensho
     const consoleErrors: string[] = [];
     page.on("pageerror", (err) => consoleErrors.push(`pageerror: ${err.message}`));
     page.on("console", (msg) => {
-      if (msg.type() === "error" && !msg.text().includes("401")) {
+      if (msg.type() === "error") {
         consoleErrors.push(`console.error: ${msg.text()}`);
       }
     });

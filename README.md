@@ -1,53 +1,123 @@
 # Enterprise ERP and Manufacturing Management System
 
-Production-grade **Modular Monolith** ERP covering the complete **order-to-cash** and manufacturing lifecycle (Customer Order -> Stock Reservation -> Purchase Requisition & Approval -> Purchase Order -> Goods Receipt -> BOM Work Order & Production -> Dispatch -> Invoice & Balanced General Ledger).
+Production-grade **Modular Monolith ERP** implementing the complete **order-to-cash** and manufacturing lifecycle with synthetic furniture-factory data (`Apex Timber & Furniture Works`):
 
-> **Build Status:** Phase 7 complete (`finance` CoA, open/closed accounting periods, immutable double-entry ledger with PostgreSQL commit-balance triggers, moving weighted-average inventory valuation, atomic GL postings across all stock movements, sequential 1:1 customer invoicing with tax & reversal voiding, partial/full AR payments with overpayment lock, trial balance/account ledger/AR aging/inventory valuation reports, and manual journal workflow with DB-enforced separation of duties).
+`Customer Order` -> `Atomic Stock Reservation` -> `Purchase Requisition & Separation-of-Duties Approval` -> `Purchase Order & Goods Receipt` -> `BOM Work Order & Production` -> `Dispatch` -> `Customer Invoice, Payments & Balanced General Ledger`
+
+---
 
 ## Tech Stack
 
-- **Backend:** Python 3.12, Django 5.2 LTS, Django REST Framework, `drf-spectacular` (OpenAPI 3), SimpleJWT, Argon2id
-- **Database:** PostgreSQL 16 (least-privilege application role, internal network only)
-- **Frontend:** React 18, TypeScript, Vite (served via non-root Nginx)
-- **Observability:** `django-prometheus`, Prometheus, Grafana, structured JSON logs with `X-Trace-Id`
-- **CI/CD & Security:** GitHub Actions (`pytest`, `flake8`, `bandit`, `pip-audit`, ESLint, `tsc --noEmit`, `npm audit`)
+- **Backend:** Python 3.12, Django 5.2 LTS, Django REST Framework, `drf-spectacular` (OpenAPI 3), SimpleJWT (in-memory short-lived access + `HttpOnly`/`SameSite=Strict` rotating refresh cookie + CSRF protection), Argon2id
+- **Database:** PostgreSQL 16 (least-privilege app role on an internal-only Docker network, `SELECT ... FOR UPDATE`, immutable ledger & GL balance constraint triggers)
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Radix UI (`@radix-ui/react-*`), TanStack Table v8, TanStack Query, React Hook Form + Zod, Recharts, `lucide-react`, `react-i18next` (`en` LTR + `ur` RTL nav proof), Storybook + `@storybook/addon-a11y`
+- **Observability:** `django-prometheus`, Prometheus (`/metrics`), Grafana, structured JSON logs with `X-Trace-ID`
+- **Testing & CI:** `pytest`, `flake8`, `bandit`, `pip-audit`, Vitest + Testing Library + `axe-core`, Playwright real-Chromium E2E + WCAG 2.2 AA `color-contrast`, `npm audit`, OpenAPI & TypeScript drift checks, WCAG token verifier (`scripts/check_design_contrast.py`)
+
+---
 
 ## Architecture Overview
 
-The backend is structured as a **modular monolith** (`backend/apps/`), with one Django app per domain module:
+The backend is a **modular monolith** (`backend/apps/`) with one Django app per bounded context:
 `accounts`, `sales`, `inventory`, `procurement`, `manufacturing`, `finance`, `workflow`, `audit`, `reporting`.
 
-- Modules communicate strictly through `services.py` / `selectors.py` or in-process domain events inside `transaction.atomic()`.
-- API endpoints are versioned under `/api/v1/`.
-- See [docs/adr/](docs/adr/) for Architecture Decision Records, [docs/security/threat-model.md](docs/security/threat-model.md) for the STRIDE threat model, and [docs/runbook.md](docs/runbook.md) for operations.
+- Cross-module interaction goes strictly through `services.py` / `selectors.py` or in-process domain handlers inside a single `transaction.atomic()` boundary.
+- Versioned REST API under `/api/v1/` with OpenAPI spec committed at [docs/api/openapi.yaml](docs/api/openapi.yaml) and TypeScript types generated in [frontend/src/api/schema.d.ts](frontend/src/api/schema.d.ts).
+- **Documentation:**
+  - Architecture Decision Records: [docs/adr/](docs/adr/)
+  - Design System & WCAG Contrast Spec: [docs/design/design-system.md](docs/design/design-system.md)
+  - Frontend Auth Lifecycle: [docs/security/frontend-auth-flow.md](docs/security/frontend-auth-flow.md)
+  - STRIDE Threat Model: [docs/security/threat-model.md](docs/security/threat-model.md)
+  - Operations Runbook: [docs/runbook.md](docs/runbook.md)
 
-## Quick Start
+---
 
-1. Copy the environment template and set strong secrets:
-   ```bash
-   cp .env.example .env
+## Quick Start (One-Command Stack)
+
+1. Copy the environment template and replace every `CHANGE_ME_*` value (never commit `.env`):
+   ```powershell
+   Copy-Item .env.example .env
    ```
-   Replace every `CHANGE_ME_*` value before starting (generate keys with `python -c "import secrets; print(secrets.token_urlsafe(64))"`).
+   Set `DJANGO_SETTINGS_MODULE=config.settings.dev` for local Docker testing with `seed_dev_users` (use `config.settings.prod` behind HTTPS termination in production).
 
-2. Start the stack with one command:
-   ```bash
+2. Start PostgreSQL, Django backend, React/Nginx frontend, Prometheus, and Grafana with one command:
+   ```powershell
    docker compose up -d --build
    ```
 
-3. Endpoints:
-   - Frontend: `http://localhost:8080`
-   - Backend Health: `http://127.0.0.1:8000/health`
-   - Prometheus: `http://127.0.0.1:9090`
-   - Grafana: `http://127.0.0.1:3000`
+3. Run migrations and idempotent bootstrap/seed commands:
+   ```powershell
+   docker compose exec -T backend python manage.py migrate
+   docker compose exec -T backend python manage.py create_initial_admin
+   docker compose exec -T backend python manage.py seed_demo_data
+   docker compose exec -T backend python manage.py seed_dev_users
+   ```
 
-## Local Development & Verification
+4. Access services:
+   - **Web App (Nginx + API proxy):** http://localhost:8080
+   - **Backend Health:** http://127.0.0.1:8000/health
+   - **Prometheus:** http://127.0.0.1:9090
+   - **Grafana:** http://127.0.0.1:3000
 
-```bash
-# Linux / macOS
-make lint
-make test
+---
 
-# Windows PowerShell
-.\scripts\dev.ps1 -Task lint
-.\scripts\dev.ps1 -Task test
+## Role Logins (Dev Only)
+
+`manage.py seed_dev_users` refuses to run unless `DEBUG=True` and non-production settings are active. Passwords are read from your local `.env` (no default credentials):
+
+| Role | Username | `.env` Password Variable | Primary Scope |
+|---|---|---|---|
+| **Sales** | `dev_sales` | `ERP_DEV_SALES_PASSWORD` | Customers, sales order create/reserve/cancel, stock view |
+| **Warehouse** | `dev_warehouse` | `ERP_DEV_WAREHOUSE_PASSWORD` | Stock balances, adjustments, receipts, PO goods receipt, order dispatch |
+| **Procurement** | `dev_procurement` | `ERP_DEV_PROCUREMENT_PASSWORD` | Suppliers, requisitions, purchase orders |
+| **Production** | `dev_production` | `ERP_DEV_PRODUCTION_PASSWORD` | BOM versions, work orders, production recording |
+| **Finance** | `dev_finance` | `ERP_DEV_FINANCE_PASSWORD` | Invoices, customer payments, journal entries, periods, financial reports |
+| **Manager** | `dev_manager` | `ERP_DEV_MANAGER_PASSWORD` | Cross-module operations, requisition approvals, period/ledger governance |
+| **Admin** | `dev_admin` | `ERP_DEV_ADMIN_PASSWORD` | User lifecycle, account unlock, audit log, administrative actions |
+| **Initial Admin** | `$ERP_INITIAL_ADMIN_USERNAME` | `ERP_INITIAL_ADMIN_PASSWORD` | Created by `manage.py create_initial_admin` (safe for initial prod bootstrap) |
+
+---
+
+## Verification Commands
+
+```powershell
+# Backend full suite on real PostgreSQL 16 + SAST + lint + coverage
+docker compose --profile test run --rm backend-test sh -c "flake8 . && bandit -r apps config -ll && pytest --cov=apps --cov=config --cov-report=term-missing"
+
+# Design tokens & WCAG AA contrast verification
+python scripts/check_design_contrast.py
+
+# Frontend static checks, Vitest + axe, Vite build, Storybook, Playwright E2E
+Set-Location frontend
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run build-storybook
+npm audit --audit-level=high
 ```
+
+---
+
+## Screenshot Gallery (Light, Dark & RTL)
+
+Captured automatically by Playwright against the live Docker Compose stack using seeded synthetic furniture-factory data (`OAK-DINING-CHAIR`, `OAK-PLANK-8FT`, `CUST-NORDIC`, `WH-MAIN`).
+
+| Screen | Light Theme | Dark Theme |
+|---|---|---|
+| **Login** | ![Login Light](docs/screenshots/login-light.png) | ![Login Dark](docs/screenshots/login-dark.png) |
+| **Dashboard** | ![Dashboard Light](docs/screenshots/dashboard-light.png) | ![Dashboard Dark](docs/screenshots/dashboard-dark.png) |
+| **Sales Orders** | ![Sales Orders Light](docs/screenshots/sales-orders-light.png) | ![Sales Orders Dark](docs/screenshots/sales-orders-dark.png) |
+| **Order Detail (O2C Stepper)** | ![Order Detail Light](docs/screenshots/sales-order-detail-light.png) | ![Order Detail Dark](docs/screenshots/sales-order-detail-dark.png) |
+| **Customers** | ![Customers Light](docs/screenshots/customers-light.png) | ![Customers Dark](docs/screenshots/customers-dark.png) |
+| **Inventory & Stock** | ![Stock Light](docs/screenshots/stock-light.png) | ![Stock Dark](docs/screenshots/stock-dark.png) |
+| **Procurement & Approvals** | ![Procurement Light](docs/screenshots/procurement-light.png) | ![Procurement Dark](docs/screenshots/procurement-dark.png) |
+| **Work Orders & BOMs** | ![Work Orders Light](docs/screenshots/work-orders-light.png) | ![Work Orders Dark](docs/screenshots/work-orders-dark.png) |
+| **Invoices & Payments** | ![Invoices Light](docs/screenshots/invoices-light.png) | ![Invoices Dark](docs/screenshots/invoices-dark.png) |
+| **Journals & Periods** | ![Journals Light](docs/screenshots/journals-light.png) | ![Journals Dark](docs/screenshots/journals-dark.png) |
+| **Financial Reports** | ![Reports Light](docs/screenshots/reports-light.png) | ![Reports Dark](docs/screenshots/reports-dark.png) |
+| **Users & Audit Log** | ![Users & Audit Light](docs/screenshots/users-audit-light.png) | ![Users & Audit Dark](docs/screenshots/users-audit-dark.png) |
+
+### Urdu Navigation & RTL Layout Proof
+
+![Urdu RTL App Shell](docs/screenshots/app-shell-urdu-rtl.png)
