@@ -7,6 +7,8 @@ from django.db import DatabaseError, connections
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django_prometheus.exports import ExportToDjangoView
 
+from config.metrics import update_correctness_gauges
+
 logger = logging.getLogger("erp.health")
 
 
@@ -50,4 +52,5 @@ def metrics_view(request: HttpRequest) -> HttpResponse:
                 status=403,
             )
 
+    update_correctness_gauges()
     return ExportToDjangoView(request)

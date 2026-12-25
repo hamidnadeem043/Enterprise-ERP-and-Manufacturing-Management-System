@@ -3,6 +3,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from config.metrics import observe_stock_operation
 from django.http import HttpRequest
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -161,7 +162,7 @@ def _post_ledger_movement(
     if quantity_delta == Decimal("0") and reserved_delta == Decimal("0"):
         raise InvalidInventoryOperationError("Ledger movement cannot have zero deltas.")
 
-    with transaction.atomic():
+    with observe_stock_operation(transaction_type), transaction.atomic():
         balance = _lock_stock_balance(
             company_code=actor.company_code,
             product=product,
@@ -551,7 +552,7 @@ def _post_batch_movements(
         if not product.is_active and transaction_type == TransactionType.RESERVE:
             raise InvalidInventoryOperationError("Product is inactive.")
 
-    with transaction.atomic():
+    with observe_stock_operation(f"batch_{transaction_type}"), transaction.atomic():
         locked_balances = _lock_stock_balances_for_items(
             company_code=actor.company_code,
             items=[(p, w) for p, w, _ in items],

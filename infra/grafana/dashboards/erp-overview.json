@@ -1,14 +1,14 @@
 {
-  "title": "Enterprise ERP — API & Database Overview",
+  "title": "Enterprise ERP — API, Stock Ops & Database Overview",
   "uid": "erp-overview",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "15s",
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
-      "title": "HTTP Request Rate (req/s)",
+      "title": "HTTP Request Rate by Method (req/s)",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "targets": [
         {
@@ -20,36 +20,88 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "HTTP Request Latency p95 (s)",
+      "title": "HTTP Error Rate (4xx & 5xx req/s)",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m])) by (le))",
-          "legendFormat": "p95"
+          "expr": "sum(rate(django_http_responses_total_by_status_total{status=~\"5..\"}[5m]))",
+          "legendFormat": "5xx"
+        },
+        {
+          "expr": "sum(rate(django_http_responses_total_by_status_total{status=~\"4..\"}[5m]))",
+          "legendFormat": "4xx"
         }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "5xx Error Rate (req/s)",
+      "title": "HTTP Latency Percentiles p50 / p95 / p99 (s)",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
         {
-          "expr": "sum(rate(django_http_responses_total_by_status_total{status=~\"5..\"}[5m]))",
-          "legendFormat": "5xx"
+          "expr": "histogram_quantile(0.50, sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 (SLO <= 0.25s)"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99"
         }
       ]
     },
     {
       "id": 4,
       "type": "timeseries",
-      "title": "Database Query Rate (queries/s)",
+      "title": "Inventory Stock-Operation p95 Timing by Operation (s)",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "sum(rate(django_db_execute_total[1m]))",
-          "legendFormat": "queries/s"
+          "expr": "histogram_quantile(0.95, sum(rate(erp_stock_operation_duration_seconds_bucket[5m])) by (le, operation))",
+          "legendFormat": "{{operation}} p95"
+        },
+        {
+          "expr": "sum(rate(erp_stock_operations_total[1m])) by (operation, outcome)",
+          "legendFormat": "{{operation}} ({{outcome}})/s"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Database Health: Query Rate & Errors/s",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum(rate(django_db_execute_total[1m])) by (alias)",
+          "legendFormat": "queries/s ({{alias}})"
+        },
+        {
+          "expr": "sum(rate(django_db_errors_total[5m]))",
+          "legendFormat": "db errors/s"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Correctness & Replica Availability SLOs",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "sum(up{job=\"erp-backend\"})",
+          "legendFormat": "healthy backend replicas"
+        },
+        {
+          "expr": "max(erp_negative_stock_balances)",
+          "legendFormat": "negative stock rows"
+        },
+        {
+          "expr": "max(erp_unbalanced_posted_journals)",
+          "legendFormat": "unbalanced posted journals"
         }
       ]
     }

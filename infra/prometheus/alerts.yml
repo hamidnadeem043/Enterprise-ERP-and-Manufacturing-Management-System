@@ -1,0 +1,89 @@
+groups:
+  - name: erp_slo_alerts
+    interval: 15s
+    rules:
+      # SLO 1: Availability >= 99.9% (rolling 30d error budget: 0.1% / ~43.2m)
+      - alert: ErpBackendInstanceDown
+        expr: up{job="erp-backend"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "Backend scrape target {{ $labels.instance }} is down"
+          description: "Prometheus cannot scrape /metrics from {{ $labels.instance }} for 30s."
+
+      - alert: ErpHigh5xxErrorRate
+        expr: |
+          (
+            sum(rate(django_http_responses_total_by_status_total{status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(django_http_responses_total_by_status_total[5m])), 0.001)
+          ) > 0.01
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability
+        annotations:
+          summary: "HTTP 5xx error ratio exceeds 1% fast-burn threshold"
+          description: "Current 5m HTTP 5xx ratio is consuming availability error budget (>10x burn rate)."
+
+      # SLO 2: API Latency p95 <= 250ms (reads & standard writes), Stock Op p95 <= 150ms
+      - alert: ErpHighApiLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(django_http_requests_latency_including_middlewares_seconds_bucket[5m])) by (le)
+          ) > 0.25
+        for: 3m
+        labels:
+          severity: warning
+          slo: latency
+        annotations:
+          summary: "API HTTP p95 latency exceeded 250ms SLO"
+          description: "Rolling 5m API p95 latency is above 0.25s."
+
+      - alert: ErpStockOperationSlowP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(erp_stock_operation_duration_seconds_bucket[5m])) by (le, operation)
+          ) > 0.15
+        for: 2m
+        labels:
+          severity: warning
+          slo: latency
+        annotations:
+          summary: "Inventory locked stock operation p95 > 150ms for {{ $labels.operation }}"
+          description: "Check SELECT ... FOR UPDATE row contention or database locks."
+
+      # SLO 3: Financial & Inventory Correctness == 100% (0 negative stock, 0 unbalanced GL)
+      - alert: ErpNegativeStockViolation
+        expr: max(erp_negative_stock_balances) > 0
+        for: 0m
+        labels:
+          severity: critical
+          slo: correctness
+        annotations:
+          summary: "CRITICAL: Negative or oversold StockBalance detected"
+          description: "Correctness SLO breached; investigate InventoryTransaction ledger immediately."
+
+      - alert: ErpUnbalancedLedgerViolation
+        expr: max(erp_unbalanced_posted_journals) > 0
+        for: 0m
+        labels:
+          severity: critical
+          slo: correctness
+        annotations:
+          summary: "CRITICAL: Unbalanced posted JournalEntry detected"
+          description: "Posted GL invariant breached; inspect finance_journalentry triggers."
+
+      - alert: ErpDatabaseErrorsDetected
+        expr: sum(rate(django_db_errors_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+          slo: availability
+        annotations:
+          summary: "Database errors emitted by Django ORM"
+          description: "Investigate PostgreSQL connectivity, lock waits, or constraint failures."
