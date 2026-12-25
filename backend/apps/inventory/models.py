@@ -276,6 +276,10 @@ class InventoryTransaction(models.Model):
         indexes = [
             models.Index(fields=["company_code", "product", "warehouse", "created_at"]),
             models.Index(fields=["reference_type", "reference_id"]),
+            models.Index(
+                fields=["company_code", "quantity_delta", "total_cost"],
+                name="inv_tx_valuation_cov_idx",
+            ),
         ]
         constraints = [
             models.CheckConstraint(

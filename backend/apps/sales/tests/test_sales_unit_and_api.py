@@ -353,3 +353,59 @@ def test_cross_company_sales_idor_blocked(sales_setup):
         ).status_code
         == 400
     )
+
+
+@pytest.mark.django_db
+def test_backward_compatible_optional_priority_field(sales_setup):
+    """Older /api/v1 clients omitting priority still succeed and default to 'standard'."""
+    sales_user = sales_setup["users"][UserRole.SALES]
+    wh = sales_setup["warehouse"]
+    chair = sales_setup["chair"]
+    customer = sales_setup["customer"]
+
+    client = APIClient()
+    client.force_authenticate(user=sales_user)
+
+    # Legacy client payload (no priority field sent)
+    legacy_resp = client.post(
+        "/api/v1/sales/orders/",
+        {
+            "customer_id": str(customer.id),
+            "warehouse_id": str(wh.id),
+            "lines": [{"product_id": str(chair.id), "quantity": "1.0000"}],
+        },
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="k1",
+    )
+    assert legacy_resp.status_code == 201
+    assert legacy_resp.json()["priority"] == "standard"
+
+    # New client payload using optional expedited priority
+    new_resp = client.post(
+        "/api/v1/sales/orders/",
+        {
+            "customer_id": str(customer.id),
+            "warehouse_id": str(wh.id),
+            "priority": "expedited",
+            "lines": [{"product_id": str(chair.id), "quantity": "1.0000"}],
+        },
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="k2",
+    )
+    assert new_resp.status_code == 201
+    assert new_resp.json()["priority"] == "expedited"
+
+    # Invalid priority value rejected cleanly
+    bad_resp = client.post(
+        "/api/v1/sales/orders/",
+        {
+            "customer_id": str(customer.id),
+            "warehouse_id": str(wh.id),
+            "priority": "super_rush",
+            "lines": [{"product_id": str(chair.id), "quantity": "1.0000"}],
+        },
+        format="json",
+        HTTP_IDEMPOTENCY_KEY="k3",
+    )
+    assert bad_resp.status_code == 400
+    assert bad_resp.json()["error"]["code"] == "validation_error"

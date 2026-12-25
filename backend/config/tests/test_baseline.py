@@ -112,3 +112,30 @@ def test_postgresql_select_for_update_supported():
     assert "FOR UPDATE" in str(qs.query)
     with transaction.atomic():
         list(qs[:1])
+
+
+def test_database_outage_returns_clean_json_503_with_trace_id(client, monkeypatch):
+    """Simulate a database OperationalError inside DRF and verify clean 503 JSON + trace ID."""
+    from django.db import OperationalError
+    from apps.accounts.models import User
+    from apps.accounts.roles import UserRole
+
+    fake_user = User(username="db_outage_probe", role=UserRole.MANAGER, is_active=True)
+
+    def broken_execute(*args, **kwargs):
+        raise OperationalError("FATAL: terminating connection due to administrator command")
+
+    from rest_framework.test import APIClient
+    import apps.reporting.views as reporting_views
+
+    api_client = APIClient()
+    api_client.force_authenticate(user=fake_user)
+    monkeypatch.setattr(reporting_views, "build_dashboard_summary", broken_execute)
+
+    resp = api_client.get("/api/v1/reporting/dashboard/")
+    assert resp.status_code == 503
+    body = resp.json()
+    assert body["error"]["code"] == "database_unavailable"
+    assert body["error"]["trace_id"] == resp.headers["X-Trace-Id"]
+    assert "FATAL" not in resp.content.decode("utf-8")
+    assert "Traceback" not in resp.content.decode("utf-8")

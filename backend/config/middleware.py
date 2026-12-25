@@ -5,9 +5,10 @@ import time
 import uuid
 
 from django.conf import settings
-from django.http import HttpRequest, HttpResponse
+from django.db import DatabaseError, InterfaceError
+from django.http import HttpRequest, HttpResponse, JsonResponse
 
-from config.logging import set_trace_id
+from config.logging import get_trace_id, set_trace_id
 
 request_logger = logging.getLogger("erp.request")
 _SAFE_TRACE_ID_RE = re.compile(r"^[A-Za-z0-9\-_]{8,64}$")
@@ -28,6 +29,22 @@ class TraceIdMiddleware:
         start = time.monotonic()
         try:
             response = self.get_response(request)
+        except (DatabaseError, InterfaceError) as exc:
+            request_logger.error(
+                "Database unavailable at middleware boundary: %s",
+                type(exc).__name__,
+                exc_info=True,
+            )
+            response = JsonResponse(
+                {
+                    "error": {
+                        "code": "database_unavailable",
+                        "message": "Database service is temporarily unavailable. Please retry.",
+                        "trace_id": get_trace_id(),
+                    }
+                },
+                status=503,
+            )
         finally:
             duration_ms = round((time.monotonic() - start) * 1000, 2)
             user_id = getattr(getattr(request, "user", None), "id", None)

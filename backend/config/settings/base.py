@@ -111,6 +111,7 @@ DATABASES = {
         "HOST": get_env("POSTGRES_HOST", default="db"),
         "PORT": get_env("POSTGRES_PORT", default="5432"),
         "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "connect_timeout": 5,
         },

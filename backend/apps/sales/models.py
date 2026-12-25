@@ -16,6 +16,13 @@ class SalesOrderStatus(models.TextChoices):
     CANCELLED = "cancelled", "Cancelled"
 
 
+class SalesOrderPriority(models.TextChoices):
+    """Optional fulfillment priority (added via expand-and-contract migration)."""
+
+    STANDARD = "standard", "Standard"
+    EXPEDITED = "expedited", "Expedited"
+
+
 class Customer(models.Model):
     """B2B/retail customer scoped to a company."""
 
@@ -74,6 +81,11 @@ class SalesOrder(models.Model):
         default=SalesOrderStatus.DRAFT,
         db_index=True,
     )
+    priority = models.CharField(
+        max_length=16,
+        choices=SalesOrderPriority.choices,
+        default=SalesOrderPriority.STANDARD,
+    )
     currency = models.CharField(max_length=3, default="USD")
     subtotal_amount = models.DecimalField(
         max_digits=14,
@@ -116,6 +128,10 @@ class SalesOrder(models.Model):
             models.CheckConstraint(
                 condition=Q(status__in=SalesOrderStatus.values),
                 name="sales_order_valid_status",
+            ),
+            models.CheckConstraint(
+                condition=Q(priority__in=SalesOrderPriority.values),
+                name="sales_order_valid_priority",
             ),
             models.CheckConstraint(
                 condition=Q(subtotal_amount__gte=0),

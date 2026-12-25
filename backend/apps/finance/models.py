@@ -177,6 +177,16 @@ class JournalEntry(models.Model):
 
     class Meta:
         ordering = ["-entry_date", "-created_at"]
+        indexes = [
+            models.Index(
+                fields=["company_code", "status"],
+                name="finance_je_company_status_idx",
+            ),
+            models.Index(
+                fields=["company_code", "is_manual", "status"],
+                name="finance_je_manual_status_idx",
+            ),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["company_code", "entry_number"],
@@ -228,6 +238,12 @@ class JournalLine(models.Model):
 
     class Meta:
         ordering = ["line_number"]
+        indexes = [
+            models.Index(
+                fields=["entry", "account", "debit", "credit"],
+                name="finance_jl_covering_idx",
+            ),
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["entry", "line_number"],

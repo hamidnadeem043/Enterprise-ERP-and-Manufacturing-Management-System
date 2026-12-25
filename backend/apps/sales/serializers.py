@@ -3,7 +3,12 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.sales.models import Customer, SalesOrder, SalesOrderLine
+from apps.sales.models import (
+    Customer,
+    SalesOrder,
+    SalesOrderLine,
+    SalesOrderPriority,
+)
 
 
 class CustomerSerializer(serializers.ModelSerializer):
@@ -90,6 +95,7 @@ class SalesOrderSerializer(serializers.ModelSerializer):
             "warehouse",
             "warehouse_code",
             "status",
+            "priority",
             "currency",
             "subtotal_amount",
             "tax_amount",
@@ -124,6 +130,11 @@ class SalesOrderCreateSerializer(serializers.Serializer):
     customer_id = serializers.UUIDField()
     warehouse_id = serializers.UUIDField()
     auto_reserve = serializers.BooleanField(required=False, default=True)
+    priority = serializers.ChoiceField(
+        choices=SalesOrderPriority.choices,
+        required=False,
+        default=SalesOrderPriority.STANDARD,
+    )
     notes = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     lines = SalesOrderLineInputSerializer(many=True, min_length=1, max_length=100)
 

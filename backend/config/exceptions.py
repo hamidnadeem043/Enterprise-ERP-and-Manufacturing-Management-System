@@ -2,6 +2,7 @@
 import logging
 
 from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
+from django.db import DatabaseError, InterfaceError
 from django.http import Http404, JsonResponse
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -28,6 +29,20 @@ def _build_error_payload(code: str, message: str, details=None) -> dict:
 
 def custom_exception_handler(exc: Exception, context: dict):
     """Return a uniform, safe JSON error envelope without stack traces or SQL errors."""
+    if isinstance(exc, (DatabaseError, InterfaceError)):
+        logger.error(
+            "Database unavailable during API request: %s",
+            type(exc).__name__,
+            exc_info=True,
+        )
+        return Response(
+            _build_error_payload(
+                "database_unavailable",
+                "Database service is temporarily unavailable. Please retry.",
+            ),
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
     if isinstance(exc, DjangoValidationError):
         details = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
         return Response(

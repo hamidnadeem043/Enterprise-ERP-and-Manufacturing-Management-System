@@ -25,6 +25,7 @@ from apps.sales.models import (
     IdempotencyRecord,
     SalesOrder,
     SalesOrderLine,
+    SalesOrderPriority,
     SalesOrderStatus,
 )
 from apps.sales.selectors import list_customers
@@ -70,6 +71,7 @@ def _compute_order_request_hash(
     customer_id,
     warehouse_id,
     auto_reserve: bool,
+    priority: str,
     notes: str,
     lines: list[dict],
 ) -> str:
@@ -77,6 +79,7 @@ def _compute_order_request_hash(
         "customer_id": str(customer_id),
         "warehouse_id": str(warehouse_id),
         "auto_reserve": bool(auto_reserve),
+        "priority": priority,
         "notes": notes.strip(),
         "lines": [
             {
@@ -198,6 +201,7 @@ def create_sales_order(
     lines: list[dict],
     idempotency_key: str,
     auto_reserve: bool = True,
+    priority: str = SalesOrderPriority.STANDARD,
     notes: str = "",
     request: HttpRequest | None = None,
 ) -> tuple[int, dict, bool]:
@@ -215,6 +219,7 @@ def create_sales_order(
         customer_id=customer_id,
         warehouse_id=warehouse_id,
         auto_reserve=auto_reserve,
+        priority=priority,
         notes=notes,
         lines=lines,
     )
@@ -269,6 +274,7 @@ def create_sales_order(
             customer=customer,
             warehouse=warehouse,
             status=SalesOrderStatus.DRAFT,
+            priority=priority,
             currency=order_currency,
             notes=notes.strip(),
             created_by=actor,

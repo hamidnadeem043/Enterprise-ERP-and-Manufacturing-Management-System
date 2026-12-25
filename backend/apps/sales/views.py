@@ -159,6 +159,7 @@ class SalesOrderListCreateView(generics.ListCreateAPIView):
             lines=serializer.validated_data["lines"],
             idempotency_key=idempotency_key,
             auto_reserve=serializer.validated_data["auto_reserve"],
+            priority=serializer.validated_data["priority"],
             notes=serializer.validated_data["notes"],
             request=request,
         )
