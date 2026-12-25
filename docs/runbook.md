@@ -2,72 +2,88 @@
 
 ## 1. Local Setup & One-Command Start
 
-1. Copy `.env.example` to `.env` and replace all `CHANGE_ME_*` values with strong random secrets:
-   ```bash
-   cp .env.example .env
-   python -c "import secrets; print(secrets.token_urlsafe(64))"
+1. Copy `.env.example` to `.env` and replace every `CHANGE_ME_*` value with strong random secrets (never commit `.env`):
+   ```powershell
+   Copy-Item .env.example .env
    ```
-2. Start the full stack (PostgreSQL, Django, React/Nginx, Prometheus, Grafana):
-   ```bash
+   Use `DJANGO_SETTINGS_MODULE=config.settings.dev` for local Docker testing with `seed_dev_users` (keep `DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,backend,backend-replica`).
+
+2. Start PostgreSQL 16, dual backend replicas (`backend`, `backend-replica`), Nginx frontend proxy (`frontend`), Prometheus, and Grafana with one command:
+   ```powershell
    docker compose up -d --build
    ```
-   Or via `Makefile` / PowerShell:
-   ```bash
-   make run
-   # Windows PowerShell:
-   .\scripts\dev.ps1 -Task run
+
+3. Run migrations and idempotent seed/bootstrap commands:
+   ```powershell
+   docker compose exec -T backend python manage.py migrate
+   docker compose exec -T backend python manage.py create_initial_admin
+   docker compose exec -T backend python manage.py seed_demo_data
+   docker compose exec -T backend python manage.py seed_dev_users
    ```
-3. Verify the stack is healthy:
-   ```bash
+
+4. Verify healthy service endpoints:
+   ```powershell
    docker compose ps
-   docker compose exec backend python manage.py migrate
-   curl -fsS http://127.0.0.1:8080/health
-   curl -fsS http://127.0.0.1:8000/health
-   curl -fsS http://127.0.0.1:9090/-/ready
-   curl -fsS http://127.0.0.1:3000/api/health
+   curl.exe -fsS http://127.0.0.1:8080/health
+   curl.exe -fsS http://127.0.0.1:9090/-/ready
+   curl.exe -fsS http://127.0.0.1:3000/api/health
    ```
-   Healthy output looks like:
-   - `docker compose ps`: all 5 services (`db`, `backend`, `frontend`, `prometheus`, `grafana`) show `Up` (with `db` and `backend` showing `(healthy)`), and `db` has **no** host port mapping.
-   - `curl -fsS http://127.0.0.1:8080/health` and `:8000/health`: `{"status": "ok", "database": "ok"}`
-   - `curl -fsS http://127.0.0.1:9090/-/ready`: `Prometheus Server is Ready.`
-   - `curl -fsS http://127.0.0.1:3000/api/health`: `{"database":"ok", ...}`
-   - Frontend shell: `http://localhost:8080`
-   - Prometheus: `http://localhost:9090`
-   - Grafana: `http://localhost:3000`
+   Healthy stack: `db`, `backend`, `backend-replica`, `frontend`, `prometheus`, and `grafana` all report `(healthy)`; `db` exposes **no** host port.
 
-4. Bootstrap the initial admin user from environment variables (set real `ERP_INITIAL_ADMIN_*` values in `.env`, never `CHANGE_ME_*`):
-   ```powershell
-   docker compose exec backend python manage.py create_initial_admin
-   ```
+---
 
-4. Run the PostgreSQL-backed test suite (uses the isolated `test` Compose profile and a throwaway `erp_test_throwaway` database, leaving the production `backend` image and `erp_db` untouched):
-   ```powershell
-   docker compose --profile test build backend-test
-   docker compose --profile test run --rm backend-test pytest -m postgres
-   docker compose --profile test run --rm backend-test pytest --cov=apps --cov=config --cov-report=term-missing
-   ```
+## 2. Production Deployment & TLS Termination Overlay
 
-## 2. Production Deployment & TLS Termination
+- Production settings (`config/settings/prod.py`) fail fast on missing/placeholder secrets or wildcard `ALLOWED_HOSTS`, set `DEBUG=False`, enforce `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT=True` (with internal `/health` & `/metrics` exemptions for Docker probes and Prometheus), HSTS (`31536000s`), and `Secure; HttpOnly; SameSite=Strict` cookies.
+- Test the production-like HTTPS reverse-proxy profile (`https://localhost:8443`) locally using an ephemeral self-signed certificate (stored in gitignored `infra/tls/certs/`):
+  ```powershell
+  .\backend\.venv\Scripts\python.exe scripts\tls_prod_drill.py
+  ```
+- In real production, mount CA-issued TLS certificates in front of Nginx/load balancer terminating TLS 1.2/1.3, rotate `DJANGO_SECRET_KEY`, `JWT_SIGNING_KEY`, `METRICS_AUTH_TOKEN`, and DB passwords quarterly, and configure external object storage backups + PostgreSQL WAL archiving.
 
-- Set `DJANGO_SETTINGS_MODULE=config.settings.prod` in the production `.env`.
-- Provide real `DJANGO_ALLOWED_HOSTS` (comma-separated, no wildcards), strong `DJANGO_SECRET_KEY`, `JWT_SIGNING_KEY`, `POSTGRES_APP_PASSWORD`, and `METRICS_AUTH_TOKEN`.
-- Place a TLS-terminating reverse proxy (Nginx, Caddy, or cloud load balancer) in front of the `frontend` (`8080`) / `backend` (`8000`) containers:
-  - Terminate TLS 1.2+ / 1.3 at the proxy.
-  - Forward `X-Forwarded-Proto: https` and `Host` headers.
-  - Django `prod.py` enforces `SECURE_PROXY_SSL_HEADER`, `SECURE_SSL_REDIRECT=True`, HSTS (1 year), and `Secure` + `Strict` cookies.
-- Never publish PostgreSQL port `5432` outside `erp_internal`.
+---
 
-## 3. Monitoring & Service Level Objectives (SLOs)
+## 3. Monitoring, SLOs, Alerts & Error Budgets
 
-Target SLOs (verified in Phase 9 benchmark):
-1. **Availability:** `>= 99.9%` successful `/health` and non-5xx API responses over a rolling 30-day window.
-2. **Latency:** `p95 <= 250ms` and `p99 <= 500ms` for standard API reads/writes under nominal load.
-3. **Correctness:** `0` negative inventory balances and `0` unbalanced general ledger journal entries (`SUM(debit) == SUM(credit)`).
+- **Metrics (`/metrics`):** Scraped every `15s` from both `backend:8000` and `backend-replica:8000` via bearer `METRICS_AUTH_TOKEN`. Exposes standard HTTP/DB metrics (`django_prometheus`), stock-operation timing histograms (`erp_stock_operation_duration_seconds`, `erp_stock_operations_total`), and live invariant gauges (`erp_negative_stock_balances`, `erp_unbalanced_posted_journals`).
+- **Grafana (`http://localhost:3000`):** Provisioned 6-panel dashboard (`Enterprise ERP — API, Stock Ops & Database Overview` in `infra/grafana/dashboards/erp-overview.json`).
+- **SLO Alert Rules (`infra/prometheus/alerts.yml`) & Error Budgets:** See [SLO & Error Budget Policy](slo-and-error-budget.md) (`>= 99.9%` availability, `p95 <= 250ms` standard API / `<= 150ms` stock ops, `100%` ledger/stock correctness).
+- **Trace Correlation:** Run `.\backend\.venv\Scripts\python.exe scripts\verify_observability.py`, or filter logs by any user-facing `X-Trace-Id`:
+  ```powershell
+  docker compose logs backend backend-replica | Select-String "<trace_id>"
+  ```
 
-Metrics are scraped from `/metrics` by Prometheus and visualized in Grafana (`Enterprise ERP — API & Database Overview` dashboard). Logs are emitted to stdout as single-line JSON with `trace_id`.
+---
 
-## 4. Backup & Restore Objectives (To Be Tested in Phase 9)
+## 4. Backup, Restore & Disaster Recovery
 
-- **RPO (Recovery Point Objective):** `<= 15 minutes` (scheduled `pg_dump` / WAL archiving target).
-- **RTO (Recovery Time Objective):** `<= 30 minutes` for full PostgreSQL restore and service verification.
-- Backup and restore scripts and drill evidence will be completed and verified in Phase 9.
+- **Targets (Measured & Honest):**
+  - **RTO (Measured):** `~7.05 seconds` on seeded volume (`3.02s` `pg_restore` + `4.03s` automated integrity verification); target `<= 30 minutes` as database grows.
+  - **RPO:** `<= 15 minutes` on scheduled `pg_dump -Fc` snapshots; single PostgreSQL node remains a SPOF until WAL streaming replication (`0–5s` RPO) is enabled ([ADR-0016](adr/0016-multi-replica-backend-ha-and-postgresql-spof.md)).
+- **Automated Backup & Fresh-DB Verification Drill:**
+  ```powershell
+  .\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py
+  ```
+- **Manual Recovery from a `.dump` Snapshot:**
+  1. Ensure `db` is running and healthy (`docker compose up -d --wait db`).
+  2. Stop writers (`docker compose stop backend backend-replica`) so no partial state arrives mid-restore.
+  3. Recreate target DB and restore:
+     ```powershell
+     Get-Content backups\erp_backup_<timestamp>.dump -AsByteStream -Raw | docker compose exec -T db sh -lc 'psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres -c "DROP DATABASE IF EXISTS erp_db;" -c "CREATE DATABASE erp_db;" && pg_restore -Fc --no-owner --single-transaction --username "$POSTGRES_USER" --dbname erp_db'
+     ```
+  4. Re-grant `erp_app` table/sequence privileges, start `backend` & `backend-replica`, and run `get_trial_balance` + `get_inventory_valuation_report` sanity checks.
+- **Future WAL / Point-in-Time Recovery (PITR):** Configure `wal_level = replica` and `archive_command` shipping segments to versioned encrypted object storage (e.g., `pgBackRest` / `WAL-G`) alongside a streaming standby replica.
+
+---
+
+## 5. Verification & Operational Drills
+
+| Check / Drill | Command |
+|---|---|
+| Full Backend Suite on PostgreSQL 16 + Lint + SAST | `docker compose --profile test run --rm backend-test sh -c "flake8 . && bandit -r apps config -ll && pytest --cov=apps --cov=config --cov-report=term-missing"` |
+| OpenAPI Contract & Schema Drift | `.\backend\.venv\Scripts\python.exe backend\manage.py spectacular --file docs\api\openapi.yaml --validate` + `frontend: npx vitest run contracts/consumer-contract.test.ts` |
+| Backup & Restore Drill | `.\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py` |
+| High-Volume Seed + k6 Load Benchmark | `.\backend\.venv\Scripts\python.exe scripts\run_k6_benchmark.py` |
+| HA Rolling Restart + Expand-Contract Migration | `.\backend\.venv\Scripts\python.exe scripts\ha_and_migration_drill.py` |
+| 5-Scenario Chaos Suite | `.\backend\.venv\Scripts\python.exe scripts\chaos\run_chaos_suite.py` |
+| Prod-Like TLS Cookie Drill | `.\backend\.venv\Scripts\python.exe scripts\tls_prod_drill.py` |

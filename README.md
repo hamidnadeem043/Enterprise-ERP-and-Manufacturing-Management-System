@@ -12,7 +12,7 @@ Production-grade **Modular Monolith ERP** implementing the complete **order-to-c
 - **Database:** PostgreSQL 16 (least-privilege app role on an internal-only Docker network, `SELECT ... FOR UPDATE`, immutable ledger & GL balance constraint triggers)
 - **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Radix UI (`@radix-ui/react-*`), TanStack Table v8, TanStack Query, React Hook Form + Zod, Recharts, `lucide-react`, `react-i18next` (`en` LTR + `ur` RTL nav proof), Storybook + `@storybook/addon-a11y`
 - **Observability:** `django-prometheus`, Prometheus (`/metrics`), Grafana, structured JSON logs with `X-Trace-ID`
-- **Testing & CI:** `pytest`, `flake8`, `bandit`, `pip-audit`, Vitest + Testing Library + `axe-core`, Playwright real-Chromium E2E + WCAG 2.2 AA `color-contrast`, `npm audit`, OpenAPI & TypeScript drift checks, WCAG token verifier (`scripts/check_design_contrast.py`)
+- **Testing & CI:** `pytest`, `flake8`, `bandit`, `pip-audit`, Vitest + Testing Library + `axe-core` + OpenAPI contract suites, Playwright real-Chromium E2E + WCAG 2.2 AA `color-contrast`, `npm audit`, `gitleaks`, OWASP ZAP baseline, WCAG token verifier (`scripts/check_design_contrast.py`)
 
 ---
 
@@ -24,11 +24,17 @@ The backend is a **modular monolith** (`backend/apps/`) with one Django app per 
 - Cross-module interaction goes strictly through `services.py` / `selectors.py` or in-process domain handlers inside a single `transaction.atomic()` boundary.
 - Versioned REST API under `/api/v1/` with OpenAPI spec committed at [docs/api/openapi.yaml](docs/api/openapi.yaml) and TypeScript types generated in [frontend/src/api/schema.d.ts](frontend/src/api/schema.d.ts).
 - **Documentation:**
-  - Architecture Decision Records: [docs/adr/](docs/adr/)
-  - Design System & WCAG Contrast Spec: [docs/design/design-system.md](docs/design/design-system.md)
-  - Frontend Auth Lifecycle: [docs/security/frontend-auth-flow.md](docs/security/frontend-auth-flow.md)
+  - Architecture (C4 Context, Container, Component & ER Diagrams): [docs/architecture.md](docs/architecture.md)
+  - Architecture Decision Records (`16` ADRs): [docs/adr/README.md](docs/adr/README.md)
+  - API Versioning & Contract Policy: [docs/api/versioning-policy.md](docs/api/versioning-policy.md)
+  - Performance, k6 & Resilience Report: [docs/performance-and-resilience.md](docs/performance-and-resilience.md)
+  - SLOs, Alerts & Error Budgets: [docs/slo-and-error-budget.md](docs/slo-and-error-budget.md)
   - STRIDE Threat Model: [docs/security/threat-model.md](docs/security/threat-model.md)
+  - Frontend Auth Lifecycle: [docs/security/frontend-auth-flow.md](docs/security/frontend-auth-flow.md)
+  - Design System & WCAG Contrast Spec: [docs/design/design-system.md](docs/design/design-system.md)
   - Operations Runbook: [docs/runbook.md](docs/runbook.md)
+  - Live Capstone Demo & Recovery Script: [docs/demo-script.md](docs/demo-script.md)
+  - Signed Contribution Statement (Template): [docs/CONTRIBUTION_STATEMENT.md](docs/CONTRIBUTION_STATEMENT.md)
 
 ---
 
@@ -87,7 +93,15 @@ docker compose --profile test run --rm backend-test sh -c "flake8 . && bandit -r
 # Design tokens & WCAG AA contrast verification
 python scripts/check_design_contrast.py
 
-# Frontend static checks, Vitest + axe, Vite build, Storybook, Playwright E2E
+# Phase 9 operational, resilience & security drills (against running Compose stack)
+python scripts/backup_restore_drill.py
+python scripts/run_k6_benchmark.py
+python scripts/ha_and_migration_drill.py
+python scripts/chaos/run_chaos_suite.py
+python scripts/verify_observability.py
+python scripts/tls_prod_drill.py
+
+# Frontend static checks, Vitest + axe + contract tests, build, Storybook, Playwright E2E
 Set-Location frontend
 npm run lint
 npm run typecheck
@@ -95,6 +109,7 @@ npm test
 npm run build
 npm run build-storybook
 npm audit --audit-level=high
+npx playwright test
 ```
 
 ---
