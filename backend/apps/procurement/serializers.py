@@ -79,7 +79,7 @@ class PurchaseRequisitionSerializer(serializers.ModelSerializer):
     warehouse_code = serializers.CharField(source="warehouse.code", read_only=True)
     requested_by_username = serializers.CharField(source="requested_by.username", read_only=True)
     reviewed_by_username = serializers.CharField(
-        source="reviewed_by.username", read_only=True, default=None
+        source="reviewed_by.username", read_only=True, default=None, allow_null=True
     )
     lines = PurchaseRequisitionLineSerializer(many=True, read_only=True)
 
@@ -208,7 +208,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
     warehouse_code = serializers.CharField(source="warehouse.code", read_only=True)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     issued_by_username = serializers.CharField(
-        source="issued_by.username", read_only=True, default=None
+        source="issued_by.username", read_only=True, default=None, allow_null=True
     )
     lines = PurchaseOrderLineSerializer(many=True, read_only=True)
 

@@ -2475,6 +2475,7 @@ components:
         closed_by_username:
           type: string
           readOnly: true
+          nullable: true
         closed_at:
           type: string
           format: date-time
@@ -2488,6 +2489,7 @@ components:
         reopened_by_username:
           type: string
           readOnly: true
+          nullable: true
         reopened_at:
           type: string
           format: date-time
@@ -3671,6 +3673,7 @@ components:
         posted_by_username:
           type: string
           readOnly: true
+          nullable: true
         posted_at:
           type: string
           format: date-time
@@ -4451,6 +4454,14 @@ components:
         unlock:
           type: boolean
           default: false
+    PriorityEnum:
+      enum:
+      - standard
+      - expedited
+      type: string
+      description: |-
+        * `standard` - Standard
+        * `expedited` - Expedited
     Product:
       type: object
       description: Product output representation.
@@ -4703,6 +4714,7 @@ components:
         issued_by_username:
           type: string
           readOnly: true
+          nullable: true
         issued_at:
           type: string
           format: date-time
@@ -4928,6 +4940,7 @@ components:
         reviewed_by_username:
           type: string
           readOnly: true
+          nullable: true
         reviewed_at:
           type: string
           format: date-time
@@ -5147,6 +5160,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/SalesOrderStatusEnum'
           readOnly: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          readOnly: true
         currency:
           type: string
           readOnly: true
@@ -5218,6 +5235,7 @@ components:
       - lines
       - notes
       - order_number
+      - priority
       - reserved_at
       - status
       - subtotal_amount
@@ -5247,6 +5265,10 @@ components:
         auto_reserve:
           type: boolean
           default: true
+        priority:
+          allOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          default: standard
         notes:
           type: string
           default: ''

@@ -1389,12 +1389,12 @@ export interface components {
             readonly status: components["schemas"]["AccountingPeriodStatusEnum"];
             /** Format: uuid */
             readonly closed_by: string | null;
-            readonly closed_by_username: string;
+            readonly closed_by_username: string | null;
             /** Format: date-time */
             readonly closed_at: string | null;
             /** Format: uuid */
             readonly reopened_by: string | null;
-            readonly reopened_by_username: string;
+            readonly reopened_by_username: string | null;
             /** Format: date-time */
             readonly reopened_at: string | null;
             /** Format: date-time */
@@ -1838,7 +1838,7 @@ export interface components {
             readonly created_by_username: string;
             /** Format: uuid */
             readonly posted_by: string | null;
-            readonly posted_by_username: string;
+            readonly posted_by_username: string | null;
             /** Format: date-time */
             readonly posted_at: string | null;
             /** Format: date-time */
@@ -2276,6 +2276,12 @@ export interface components {
             /** @default false */
             unlock: boolean;
         };
+        /**
+         * @description * `standard` - Standard
+         *     * `expedited` - Expedited
+         * @enum {string}
+         */
+        PriorityEnum: "standard" | "expedited";
         /** @description Product output representation. */
         Product: {
             /** Format: uuid */
@@ -2380,7 +2386,7 @@ export interface components {
             readonly created_by_username: string;
             /** Format: uuid */
             readonly issued_by: string | null;
-            readonly issued_by_username: string;
+            readonly issued_by_username: string | null;
             /** Format: date-time */
             readonly issued_at: string | null;
             /** Format: date-time */
@@ -2466,7 +2472,7 @@ export interface components {
             readonly submitted_at: string | null;
             /** Format: uuid */
             readonly reviewed_by: string | null;
-            readonly reviewed_by_username: string;
+            readonly reviewed_by_username: string | null;
             /** Format: date-time */
             readonly reviewed_at: string | null;
             readonly rejection_reason: string;
@@ -2558,6 +2564,7 @@ export interface components {
             readonly warehouse: string;
             readonly warehouse_code: string;
             readonly status: components["schemas"]["SalesOrderStatusEnum"];
+            readonly priority: components["schemas"]["PriorityEnum"];
             readonly currency: string;
             /** Format: decimal */
             readonly subtotal_amount: string;
@@ -2594,6 +2601,8 @@ export interface components {
             warehouse_id: string;
             /** @default true */
             auto_reserve: boolean;
+            /** @default standard */
+            priority: components["schemas"]["PriorityEnum"];
             /** @default  */
             notes: string;
             lines: components["schemas"]["SalesOrderLineInput"][];

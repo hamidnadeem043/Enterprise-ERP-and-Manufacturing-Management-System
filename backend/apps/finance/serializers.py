@@ -36,10 +36,10 @@ class AccountingPeriodSerializer(serializers.ModelSerializer):
     """Output serializer for a fiscal accounting period."""
 
     closed_by_username = serializers.CharField(
-        source="closed_by.username", read_only=True, default=None
+        source="closed_by.username", read_only=True, default=None, allow_null=True
     )
     reopened_by_username = serializers.CharField(
-        source="reopened_by.username", read_only=True, default=None
+        source="reopened_by.username", read_only=True, default=None, allow_null=True
     )
 
     class Meta:
@@ -105,7 +105,7 @@ class JournalEntrySerializer(serializers.ModelSerializer):
     period_name = serializers.CharField(source="period.name", read_only=True)
     created_by_username = serializers.CharField(source="created_by.username", read_only=True)
     posted_by_username = serializers.CharField(
-        source="posted_by.username", read_only=True, default=None
+        source="posted_by.username", read_only=True, default=None, allow_null=True
     )
     lines = JournalLineSerializer(many=True, read_only=True)
 
