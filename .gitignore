@@ -5,6 +5,7 @@
 *.pem
 *.key
 secrets/
+infra/tls/certs/
 
 # Python
 __pycache__/

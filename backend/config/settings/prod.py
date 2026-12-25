@@ -28,6 +28,8 @@ if not METRICS_AUTH_TOKEN or METRICS_AUTH_TOKEN.startswith("CHANGE_ME_"):
 # TLS terminated by reverse proxy; enforce HTTPS-only behavior in Django.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
+# Keep internal-network container health probes and Prometheus scrapes working on HTTP.
+SECURE_REDIRECT_EXEMPT = [r"^health$", r"^metrics$"]
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True

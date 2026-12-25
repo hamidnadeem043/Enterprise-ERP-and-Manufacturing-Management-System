@@ -53,7 +53,7 @@ jobs:
         run: bandit -r apps config -c pyproject.toml --severity-level medium --confidence-level medium
 
       - name: Dependency audit (pip-audit)
-        run: pip-audit --local
+        run: pip-audit -r requirements.txt -r requirements-dev.txt
 
       - name: Django system checks & migration drift check
         env:
@@ -161,7 +161,7 @@ jobs:
           replacements = {
               "DJANGO_SETTINGS_MODULE": "config.settings.dev",
               "DJANGO_SECRET_KEY": secrets.token_urlsafe(48),
-              "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1,backend",
+              "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1,backend,backend-replica",
               "JWT_SIGNING_KEY": secrets.token_urlsafe(48),
               "CORS_ALLOWED_ORIGINS": "http://localhost:8080",
               "CSRF_TRUSTED_ORIGINS": "http://localhost:8080",
@@ -241,6 +241,79 @@ jobs:
           path: |
             frontend/test-results/
             frontend/playwright-report/
+          retention-days: 7
+
+      - name: Tear down Docker Compose stack
+        if: always()
+        run: docker compose down -v
+
+  security-scans:
+    name: Secret Scan (Gitleaks) & OWASP ZAP Baseline
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan across git history
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create ephemeral CI .env for DAST target
+        run: |
+          python3 - <<'PY'
+          import pathlib, secrets
+          src = pathlib.Path(".env.example").read_text(encoding="utf-8")
+          replacements = {
+              "DJANGO_SETTINGS_MODULE": "config.settings.dev",
+              "DJANGO_SECRET_KEY": secrets.token_urlsafe(48),
+              "DJANGO_ALLOWED_HOSTS": "localhost,127.0.0.1,backend,backend-replica",
+              "JWT_SIGNING_KEY": secrets.token_urlsafe(48),
+              "CORS_ALLOWED_ORIGINS": "http://localhost:8080",
+              "CSRF_TRUSTED_ORIGINS": "http://localhost:8080",
+              "POSTGRES_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+              "POSTGRES_APP_PASSWORD": secrets.token_urlsafe(24),
+              "METRICS_AUTH_TOKEN": secrets.token_urlsafe(24),
+              "GRAFANA_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+              "ERP_INITIAL_ADMIN_USERNAME": "ci_zap_admin",
+              "ERP_INITIAL_ADMIN_EMAIL": "ci_zap@apex-erp.local",
+              "ERP_INITIAL_ADMIN_PASSWORD": f"ZapAdm!{secrets.token_urlsafe(12)}9",
+          }
+          lines = []
+          for raw in src.splitlines():
+              if "=" in raw and not raw.strip().startswith("#"):
+                  k = raw.split("=", 1)[0].strip()
+                  if k in replacements:
+                      lines.append(f"{k}={replacements[k]}")
+                      continue
+              lines.append(raw)
+          pathlib.Path(".env").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+
+      - name: Start local ERP stack and verify WCAG contrast gate
+        run: |
+          python3 scripts/check_design_contrast.py
+          docker compose up -d --build --wait db backend backend-replica frontend
+          docker compose exec -T backend python manage.py migrate
+          docker compose exec -T backend python manage.py create_initial_admin
+          docker compose exec -T backend python manage.py seed_demo_data
+
+      - name: Run OWASP ZAP baseline scan against local Compose target
+        uses: zaproxy/action-baseline@v0.14.0
+        with:
+          target: "http://127.0.0.1:8080"
+          cmd_options: "-I"
+          allow_issue_writing: false
+
+      - name: Upload OWASP ZAP report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owasp-zap-baseline-report
+          path: report_html.html
           retention-days: 7
 
       - name: Tear down Docker Compose stack
