@@ -1,4 +1,4 @@
-.PHONY: setup migrate seed test lint run down logs schema
+.PHONY: setup migrate seed demo bench-up bench-down test lint run down logs schema
 
 COMPOSE := docker compose
 
@@ -20,6 +20,25 @@ migrate:
 
 seed:
 	$(COMPOSE) exec backend python manage.py seed_demo_data
+
+demo:
+	$(COMPOSE) down -v
+	$(COMPOSE) up -d --build
+	@until $(COMPOSE) exec -T backend python manage.py check --database default >/dev/null 2>&1; do echo "Waiting for backend & PostgreSQL..."; sleep 2; done
+	$(COMPOSE) exec -T backend python manage.py migrate
+	$(COMPOSE) exec -T backend python manage.py create_initial_admin
+	$(COMPOSE) exec -T backend python manage.py seed_demo_data
+	$(COMPOSE) exec -T backend python manage.py seed_dev_users
+	@echo "Clean demo stack ready at http://localhost:8080 (zero benchmark rows)."
+
+bench-up:
+	$(COMPOSE) -p erp-bench -f docker-compose.bench.yml up -d --build
+	@until $(COMPOSE) -p erp-bench -f docker-compose.bench.yml exec -T backend python manage.py check --database default >/dev/null 2>&1; do echo "Waiting for benchmark DB..."; sleep 2; done
+	$(COMPOSE) -p erp-bench -f docker-compose.bench.yml exec -T backend python manage.py migrate
+	$(COMPOSE) -p erp-bench -f docker-compose.bench.yml exec -T backend python manage.py create_initial_admin
+
+bench-down:
+	$(COMPOSE) -p erp-bench -f docker-compose.bench.yml down -v
 
 test:
 	cd backend && pytest

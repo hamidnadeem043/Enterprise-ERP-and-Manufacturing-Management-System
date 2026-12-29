@@ -57,12 +57,17 @@
 
 ## 4. Backup, Restore & Disaster Recovery
 
-- **Targets (Measured & Honest):**
-  - **RTO (Measured):** `~7.05 seconds` on seeded volume (`3.02s` `pg_restore` + `4.03s` automated integrity verification); target `<= 30 minutes` as database grows.
-  - **RPO:** `<= 15 minutes` on scheduled `pg_dump -Fc` snapshots; single PostgreSQL node remains a SPOF until WAL streaming replication (`0–5s` RPO) is enabled ([ADR-0016](adr/0016-multi-replica-backend-ha-and-postgresql-spof.md)).
-- **Automated Backup & Fresh-DB Verification Drill:**
+- **Targets & Retention Policy (Honest & Verified):**
+  - **RTO (Measured):** **`11.24 seconds`** on the benchmark-sized encrypted DB (`7.19s` AES-256 decrypt + `pg_restore` + `4.05s` automated parity/trigger/invariant checks; `~7.05s` on small demo seed). Target `<= 30 minutes` as database grows further.
+  - **Schedule:** Automated every `15 minutes` via cron/scheduler streaming `pg_dump -Fc -Z 6` off-volume into encrypted storage (`backups/*.dump.enc`, encrypted via OpenSSL `AES-256-CBC` with PBKDF2 `100,000` iterations; plaintext dumps are never persisted or committed).
+  - **Retention:** `24` hourly snapshots, `7` daily snapshots, and `4` weekly snapshots (oldest rotated automatically after checksum verification).
+  - **RPO (Honest):** **`<= 15 minutes`** under scheduled `pg_dump -Fc` snapshots; single PostgreSQL node remains a SPOF until WAL streaming replication (`~0–5s` RPO) is enabled ([ADR-0016](adr/0016-multi-replica-backend-ha-and-postgresql-spof.md)).
+  - **Automated Encrypted Backup & Fresh-DB Verification Drill:**
   ```powershell
+  # Against clean demo stack:
   .\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py
+  # Against isolated benchmark-sized stack (10k+ orders / 150k+ ledger rows):
+  .\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py --project erp-bench --compose-file docker-compose.bench.yml
   ```
 - **Manual Recovery from a `.dump` Snapshot:**
   1. Ensure `db` is running and healthy (`docker compose up -d --wait db`).

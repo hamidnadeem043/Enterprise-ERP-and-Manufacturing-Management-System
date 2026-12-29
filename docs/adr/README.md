@@ -1,6 +1,6 @@
 # Architecture Decision Records (ADR Index)
 
-All major architectural, security, correctness, and operational decisions are documented below (`16` ADRs recorded; target minimum: `10`).
+All major architectural, security, correctness, and operational decisions are documented below (`17` ADRs recorded; target minimum: `10`).
 
 | # | Decision | Status | Alternatives Considered & Primary Trade-Offs | File |
 |---|---|---|---|---|
@@ -20,3 +20,4 @@ All major architectural, security, correctness, and operational decisions are do
 | **0014** | GRNI Accrual Accounting and Accounts Payable Deferral | Accepted | Full vendor invoicing in MVP vs. tracking credit `2000 Goods Received Not Invoiced` on receipts with AP/3-way match explicitly deferred post-MVP, keeping GL balanced without dead-weight complexity. | [0014](0014-grni-and-accounts-payable-future-scope.md) |
 | **0015** | Customer Invoicing, Payment Concurrency, and Manual Journal Separation of Duties | Accepted | Ad-hoc billing vs. 1:1 locked sequence invoices, `select_for_update` non-overpaying payments, reversal-only voids, and 3-stage SoD manual journals. | [0015](0015-invoicing-ar-payments-and-manual-journal-sod.md) |
 | **0016** | Multi-Replica Backend HA, Expand-and-Contract Migrations, and Single PostgreSQL SPOF | Accepted | Single backend vs. 2 stateless Gunicorn replicas behind Nginx failover + 2-step nullable/backfill/contract migrations; explicitly documents the single PostgreSQL node SPOF, measured RTO/RPO, and future streaming-standby HA path. | [0016](0016-multi-replica-backend-ha-and-postgresql-spof.md) |
+| **0017** | Benchmark Tail Latency, Row-Lock Convoying, and Gunicorn Worker Trade-Off | Accepted | Sync workers vs. `gthread`; 3 vs. 6 workers under steady `30 req/s` (`5m × 3`) vs. `20`-VU hot-row burst contention. Explains lock-convoying tail latency increases (`p95/p99`) and Argon2 CPU contention honestly. | [0017](0017-benchmark-tail-latency-and-worker-concurrency.md) |

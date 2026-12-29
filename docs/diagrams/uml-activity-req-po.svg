@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="700" viewBox="0 0 1280 700" role="img" aria-label="UML Activity Diagram — Requisition Approval &amp; Purchase Order Conversion">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D4E89"/>
+  </marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#5B6676"/>
+  </marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F8B8D"/>
+  </marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#B42318"/>
+  </marker>
+  <marker id="diamond-comp" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+    <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#0F1B2D" stroke="#0F1B2D"/>
+  </marker>
+</defs>
+<rect width="1280" height="700" fill="#FFFFFF"/>
+<rect x="0" y="0" width="1280" height="64" fill="#0F1B2D"/>
+<text x="28" y="29" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">UML Activity Diagram — Requisition Approval &amp; Purchase Order Conversion</text>
+<text x="28" y="49" fill="#C9D3E3" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">Swimlanes by RBAC role showing Separation of Duties guard (requester != approver) in service layer and DB CHECK constraint</text>
+<rect x="40" y="84" width="390" height="580" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<rect x="40" y="84" width="390" height="32" fill="#E8F0FA" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="235" y="105" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Swimlane 1: Requester (Procurement / Production)</text>
+<rect x="430" y="84" width="420" height="580" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<rect x="430" y="84" width="420" height="32" fill="#E8F0FA" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="640" y="105" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Swimlane 2: Reviewer (Manager / Different Admin)</text>
+<rect x="850" y="84" width="390" height="580" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+<rect x="850" y="84" width="390" height="32" fill="#E8F0FA" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="1045" y="105" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Swimlane 3: Procurement Buyer (PO Lifecycle)</text>
+<circle cx="235" cy="148" r="11" fill="#0F1B2D"/>
+<line x1="235" y1="159" x2="235" y2="188" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="115" y="190" width="240" height="50" rx="12" fill="#FFFFFF" stroke="#1D4E89" stroke-width="1.6"/>
+<text x="235" y="210" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Create Requisition (DRAFT)</text>
+<text x="235" y="227" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">manual or propose_requisition_for_shortage()</text>
+<line x1="235" y1="240" x2="235" y2="275" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="115" y="277" width="240" height="48" rx="12" fill="#FFFFFF" stroke="#1D4E89" stroke-width="1.6"/>
+<text x="235" y="297" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Submit Requisition</text>
+<text x="235" y="314" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">status -&gt; SUBMITTED + AuditLog</text>
+<path d="M 355 301 L 540 301" fill="none" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<polygon points="640,259 736,301 640,343 544,301" fill="#FEF3C7" stroke="#D97706" stroke-width="1.8"/>
+<text x="640" y="297" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600">reviewer != requester?</text>
+<text x="640" y="313" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="9.5">SoD + SELECT FOR UPDATE</text>
+<path d="M 640 259 L 640 205" fill="none" stroke="#B42318" stroke-width="1.6" marker-end="url(#arrow-red)"/>
+<text x="650" y="232" fill="#B42318" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">[No]</text>
+<rect x="520" y="152" width="240" height="50" rx="12" fill="#FDECEA" stroke="#B42318" stroke-width="1.6"/>
+<text x="640" y="172" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">403 / ValidationError</text>
+<text x="640" y="189" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">SelfApprovalForbiddenError</text>
+<path d="M 640 343 L 640 398" fill="none" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<text x="650" y="375" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">[Yes: Lock Row]</text>
+<polygon points="640,402 725,440 640,478 555,440" fill="#FFFFFF" stroke="#1D4E89" stroke-width="1.6"/>
+<text x="640" y="444" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600">Approve or Reject?</text>
+<path d="M 640 478 L 640 538" fill="none" stroke="#B42318" stroke-width="1.6" marker-end="url(#arrow-red)"/>
+<text x="650" y="510" fill="#B42318" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">[Reject]</text>
+<rect x="525" y="540" width="230" height="48" rx="12" fill="#FDECEA" stroke="#B42318" stroke-width="1.6"/>
+<text x="640" y="560" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">status -&gt; REJECTED</text>
+<text x="640" y="577" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">Terminal state + AuditLog</text>
+<line x1="640" y1="588" x2="640" y2="622" stroke="#5B6676" stroke-width="1.4"/>
+<circle cx="640" cy="634" r="12" fill="none" stroke="#0F1B2D" stroke-width="2"/><circle cx="640" cy="634" r="7" fill="#0F1B2D"/>
+<path d="M 725 440 L 920 440 L 920 242" fill="none" stroke="#0F8B8D" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+<text x="790" y="432" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">[Approve -> APPROVED]</text>
+<rect x="905" y="190" width="280" height="50" rx="12" fill="#E6F4EC" stroke="#1E7F4F" stroke-width="1.6"/>
+<text x="1045" y="210" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Convert to PurchaseOrder</text>
+<text x="1045" y="227" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">status -&gt; CONVERTED, PO -&gt; DRAFT</text>
+<line x1="1045" y1="240" x2="1045" y2="288" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="905" y="290" width="280" height="50" rx="12" fill="#FFFFFF" stroke="#1D4E89" stroke-width="1.6"/>
+<text x="1045" y="310" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Issue Purchase Order</text>
+<text x="1045" y="327" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">PO status -&gt; ISSUED + price snapshot</text>
+<line x1="1045" y1="340" x2="1045" y2="390" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="905" y="392" width="280" height="54" rx="12" fill="#E6F5F5" stroke="#0F8B8D" stroke-width="1.6"/>
+<text x="1045" y="412" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12.5" font-weight="600">Record Goods Receipts</text>
+<text x="1045" y="429" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">PARTIALLY_RECEIVED -&gt; RECEIVED + GL</text>
+<line x1="1045" y1="446" x2="1045" y2="510" stroke="#0F1B2D" stroke-width="1.6" marker-end="url(#arrow)"/>
+<circle cx="1045" cy="524" r="13" fill="none" stroke="#0F1B2D" stroke-width="2"/><circle cx="1045" cy="524" r="8" fill="#0F1B2D"/>
+</svg>

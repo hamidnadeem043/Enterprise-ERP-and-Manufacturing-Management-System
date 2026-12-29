@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="920" viewBox="0 0 1520 920" role="img" aria-label="UML Class Diagram — Enterprise ERP Key Domain Model">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D4E89"/>
+  </marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#5B6676"/>
+  </marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F8B8D"/>
+  </marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#B42318"/>
+  </marker>
+  <marker id="diamond-comp" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+    <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#0F1B2D" stroke="#0F1B2D"/>
+  </marker>
+</defs>
+<rect width="1520" height="920" fill="#FFFFFF"/>
+<rect x="0" y="0" width="1520" height="64" fill="#0F1B2D"/>
+<text x="28" y="29" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">UML Class Diagram — Enterprise ERP Key Domain Model</text>
+<text x="28" y="49" fill="#C9D3E3" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">PostgreSQL 16 enforced constraints: append-only InventoryTransaction &amp; AuditLog, SoD CHECK constraints, Deferred DR=CR Journal balance</text>
+<rect x="25" y="95" width="240" height="174" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 25 101 Q 25 95 31 95 L 259 95 Q 265 95 265 101 L 265 135 L 25 135 z" fill="#0F1B2D"/>
+<text x="145" y="110" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;accounts&gt;&gt;</text>
+<text x="145" y="127" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">User</text>
+<text x="35" y="151" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ id: UUID (PK)</text>
+<text x="35" y="167" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ username: str (unique)</text>
+<text x="35" y="183" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ role: UserRole (7 roles)</text>
+<text x="35" y="199" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ company_code: str</text>
+<text x="35" y="215" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ is_active: bool</text>
+<line x1="25" y1="227" x2="265" y2="227" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="35" y="242" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ deactivate()</text>
+<text x="35" y="258" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ reset_lockout()</text>
+<rect x="370" y="95" width="265" height="206" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 370 101 Q 370 95 376 95 L 629 95 Q 635 95 635 101 L 635 135 L 370 135 z" fill="#1D4E89"/>
+<text x="502" y="110" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;sales&gt;&gt;</text>
+<text x="502" y="127" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">SalesOrder</text>
+<text x="380" y="151" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ id: UUID (PK)</text>
+<text x="380" y="167" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ order_number: str (unique)</text>
+<text x="380" y="183" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ status: DRAFT|RESERVED|DISPATCHED</text>
+<text x="380" y="199" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ priority: standard|expedited</text>
+<text x="380" y="215" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ subtotal / total: Decimal(14,2)</text>
+<text x="380" y="231" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ created_by: FK(User)</text>
+<line x1="370" y1="243" x2="635" y2="243" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="380" y="258" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ reserve_stock()</text>
+<text x="380" y="274" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ dispatch_order()</text>
+<text x="380" y="290" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ cancel_order()</text>
+<rect x="735" y="95" width="265" height="174" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 735 101 Q 735 95 741 95 L 994 95 Q 1000 95 1000 101 L 1000 135 L 735 135 z" fill="#1D4E89"/>
+<text x="867" y="110" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;sales&gt;&gt;</text>
+<text x="867" y="127" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">SalesOrderLine</text>
+<text x="745" y="151" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ id: UUID (PK)</text>
+<text x="745" y="167" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ order: FK(SalesOrder)</text>
+<text x="745" y="183" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ product: FK(Product)</text>
+<text x="745" y="199" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ quantity: Decimal(14,4)</text>
+<text x="745" y="215" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ unit_price_snapshot: Decimal</text>
+<text x="745" y="231" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ currency: char(3)</text>
+<line x1="735" y1="243" x2="1000" y2="243" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="745" y="258" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ line_total(): Decimal</text>
+<rect x="1110" y="95" width="260" height="174" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 1110 101 Q 1110 95 1116 95 L 1364 95 Q 1370 95 1370 101 L 1370 135 L 1110 135 z" fill="#0F8B8D"/>
+<text x="1240" y="110" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;inventory&gt;&gt;</text>
+<text x="1240" y="127" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Product</text>
+<text x="1120" y="151" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ id: UUID (PK)</text>
+<text x="1120" y="167" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ sku: str (unique/co)</text>
+<text x="1120" y="183" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ product_type: RAW|FINISHED</text>
+<text x="1120" y="199" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ unit_cost: Decimal(14,4)</text>
+<text x="1120" y="215" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ unit_price: Decimal(14,2)</text>
+<text x="1120" y="231" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ reorder_level: Decimal</text>
+<line x1="1110" y1="243" x2="1370" y2="243" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="1120" y="258" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ is_below_reorder()</text>
+<rect x="25" y="365" width="255" height="206" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 25 371 Q 25 365 31 365 L 274 365 Q 280 365 280 371 L 280 405 L 25 405 z" fill="#1D4E89"/>
+<text x="152" y="380" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;procurement&gt;&gt;</text>
+<text x="152" y="397" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">PurchaseRequisition</text>
+<text x="35" y="421" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ id: UUID (PK)</text>
+<text x="35" y="437" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ req_number: str</text>
+<text x="35" y="453" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ status: DRAFT|SUBMITTED|APPROVED</text>
+<text x="35" y="469" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ requested_by: FK(User)</text>
+<text x="35" y="485" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ reviewed_by: FK(User) [SoD]</text>
+<text x="35" y="501" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ CHECK (requester != reviewer)</text>
+<line x1="25" y1="513" x2="280" y2="513" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="35" y="528" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ submit()</text>
+<text x="35" y="544" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ approve()  [SoD guard]</text>
+<text x="35" y="560" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ convert_to_po()</text>
+<rect x="370" y="365" width="265" height="158" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 370 371 Q 370 365 376 365 L 629 365 Q 635 365 635 371 L 635 405 L 370 405 z" fill="#1D4E89"/>
+<text x="502" y="380" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;procurement&gt;&gt;</text>
+<text x="502" y="397" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">PurchaseOrder &amp; GoodsReceipt</text>
+<text x="380" y="421" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ po_number: str (unique)</text>
+<text x="380" y="437" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ status: DRAFT|ISSUED|PARTIAL|RCVD</text>
+<text x="380" y="453" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ quantity_received: Decimal</text>
+<text x="380" y="469" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ receipt_number / idempotency_key</text>
+<line x1="370" y1="481" x2="635" y2="481" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="380" y="496" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ issue_po()</text>
+<text x="380" y="512" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ receive_goods()  [FOR UPDATE]</text>
+<rect x="735" y="365" width="275" height="190" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 735 371 Q 735 365 741 365 L 1004 365 Q 1010 365 1010 371 L 1010 405 L 735 405 z" fill="#0F8B8D"/>
+<text x="872" y="380" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;inventory&gt;&gt;</text>
+<text x="872" y="397" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">StockBalance &amp; InventoryTx</text>
+<text x="745" y="421" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ (product, warehouse) UNIQUE</text>
+<text x="745" y="437" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ qty_on_hand / qty_reserved &gt;= 0</text>
+<text x="745" y="453" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ average_unit_cost: Decimal(14,4)</text>
+<text x="745" y="469" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ inventory_value: Decimal(14,2)</text>
+<text x="745" y="485" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ tx: APPEND-ONLY TRIGGER</text>
+<line x1="735" y1="497" x2="1010" y2="497" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="745" y="512" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ reserve_batch()  [ordered lock]</text>
+<text x="745" y="528" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ record_receipt() [moving avg]</text>
+<text x="745" y="544" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ issue_reserved()</text>
+<rect x="1110" y="365" width="315" height="190" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 1110 371 Q 1110 365 1116 365 L 1419 365 Q 1425 365 1425 371 L 1425 405 L 1110 405 z" fill="#1D4E89"/>
+<text x="1267" y="380" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;manufacturing&gt;&gt;</text>
+<text x="1267" y="397" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">BillOfMaterials &amp; WorkOrder</text>
+<text x="1120" y="421" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ bom_version: int (1 active/SKU)</text>
+<text x="1120" y="437" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ status: PLANNED|RELEASED|DONE</text>
+<text x="1120" y="453" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ planned_qty / produced_qty</text>
+<text x="1120" y="469" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ actual_unit_cost: Decimal(14,4)</text>
+<line x1="1110" y1="481" x2="1425" y2="481" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="1120" y="496" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ validate_no_cycle()  [DFS]</text>
+<text x="1120" y="512" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ explode_requirements()</text>
+<text x="1120" y="528" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ release_and_reserve()</text>
+<text x="1120" y="544" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ record_production()</text>
+<rect x="175" y="645" width="280" height="174" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 175 651 Q 175 645 181 645 L 449 645 Q 455 645 455 651 L 455 685 L 175 685 z" fill="#0F1B2D"/>
+<text x="315" y="660" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;finance&gt;&gt;</text>
+<text x="315" y="677" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Invoice &amp; CustomerPayment</text>
+<text x="185" y="701" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ invoice_number: str (counter lock)</text>
+<text x="185" y="717" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ sales_order: OneToOne (unique)</text>
+<text x="185" y="733" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ total_amount / amount_paid</text>
+<text x="185" y="749" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ CHECK (0 &lt;= paid &lt;= total)</text>
+<line x1="175" y1="761" x2="455" y2="761" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="185" y="776" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ create_from_order()</text>
+<text x="185" y="792" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ void_by_reversal()</text>
+<text x="185" y="808" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ record_payment() [FOR UPDATE]</text>
+<rect x="565" y="645" width="345" height="206" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 565 651 Q 565 645 571 645 L 904 645 Q 910 645 910 651 L 910 685 L 565 685 z" fill="#0F1B2D"/>
+<text x="737" y="660" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;finance&gt;&gt;</text>
+<text x="737" y="677" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">JournalEntry &amp; JournalLine</text>
+<text x="575" y="701" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ entry_number: str (unique/co)</text>
+<text x="575" y="717" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ status: DRAFT|SUBMITTED|POSTED</text>
+<text x="575" y="733" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ source_type / source_id / event</text>
+<text x="575" y="749" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ period: FK(AccountingPeriod)</text>
+<text x="575" y="765" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ debit / credit: Decimal(14,2)</text>
+<text x="575" y="781" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ DEFERRED SUM(DR)=SUM(CR)</text>
+<line x1="565" y1="793" x2="910" y2="793" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="575" y="808" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ post_automatic_journal()</text>
+<text x="575" y="824" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ submit_manual() / post_manual()</text>
+<text x="575" y="840" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ reverse_entry()</text>
+<rect x="1020" y="645" width="340" height="190" rx="6" fill="#FFFFFF" stroke="#0F1B2D" stroke-width="1.4"/>
+<path d="M 1020 651 Q 1020 645 1026 645 L 1354 645 Q 1360 645 1360 651 L 1360 685 L 1020 685 z" fill="#5B6676"/>
+<text x="1190" y="660" text-anchor="middle" fill="#DBEAFE" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">&lt;&lt;audit&gt;&gt;</text>
+<text x="1190" y="677" text-anchor="middle" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" font-weight="600">AuditLog</text>
+<text x="1030" y="701" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ id: BigSerial (PK)</text>
+<text x="1030" y="717" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ action: str (domain.verb)</text>
+<text x="1030" y="733" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ target_type / target_id</text>
+<text x="1030" y="749" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ actor_id: FK(User)</text>
+<text x="1030" y="765" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ trace_id: UUID</text>
+<text x="1030" y="781" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ before_values / after_values: JSONB</text>
+<text x="1030" y="797" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ TRIGGER: IMMUTABLE</text>
+<line x1="1020" y1="809" x2="1360" y2="809" stroke="#CBD5E1" stroke-width="1.2"/>
+<text x="1030" y="824" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">+ record_audit_event()</text>
+<path d="M 265 160 L 370 160" fill="none" stroke="#1D4E89" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="317" y="150" text-anchor="middle" fill="#1D4E89" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">places/owns (1:0..*)</text>
+<path d="M 635 160 L 735 160" fill="none" stroke="#1D4E89" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="685" y="150" text-anchor="middle" fill="#1D4E89" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">lines (1:1..*)</text>
+<path d="M 1000 160 L 1110 160" fill="none" stroke="#0F8B8D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1055" y="150" text-anchor="middle" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">sku (0..*:1)</text>
+<path d="M 1180 270 L 1180 318 L 875 318 L 875 365" fill="none" stroke="#0F8B8D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1025" y="309" text-anchor="middle" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">tracked_in (1:0..*)</text>
+<path d="M 1265 270 L 1265 365" fill="none" stroke="#1D4E89" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1320" y="320" text-anchor="middle" fill="#1D4E89" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">built_from (1:0..*)</text>
+<path d="M 145 365 L 145 278" fill="none" stroke="#1D4E89" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="198" y="328" text-anchor="middle" fill="#1D4E89" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">req/rev [SoD] (0..*:2)</text>
+<path d="M 280 440 L 370 440" fill="none" stroke="#1D4E89" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="325" y="430" text-anchor="middle" fill="#1D4E89" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">converts (1:0..1)</text>
+<path d="M 635 440 L 735 440" fill="none" stroke="#0F8B8D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="685" y="430" text-anchor="middle" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">receipt (1..*:1)</text>
+<path d="M 1110 440 L 1010 440" fill="none" stroke="#0F8B8D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="1060" y="430" text-anchor="middle" fill="#0F8B8D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">reserves (0..*:1..*)</text>
+<path d="M 490 295 L 490 330 L 315 330 L 315 645" fill="none" stroke="#0F1B2D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="362" y="620" text-anchor="middle" fill="#0F1B2D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">billed_by (1:0..1)</text>
+<path d="M 455 735 L 565 735" fill="none" stroke="#0F1B2D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="510" y="725" text-anchor="middle" fill="#0F1B2D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">posts GL (1:1..*)</text>
+<path d="M 870 555 L 870 645" fill="none" stroke="#0F1B2D" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="918" y="608" text-anchor="middle" fill="#0F1B2D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">COGS/GRNI (1:1)</text>
+<path d="M 910 735 L 1020 735" fill="none" stroke="#5B6676" stroke-width="1.5" marker-end="url(#arrow)"/>
+<text x="965" y="725" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">audit (1..*:1..*)</text>
+</svg>

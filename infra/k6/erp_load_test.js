@@ -5,7 +5,13 @@ import { Counter, Trend } from "k6/metrics";
 const BASE_URL = __ENV.ERP_BASE_URL || "http://frontend:8080";
 const HOST_HEADER = __ENV.ERP_HOST_HEADER || "";
 const BENCH_PASSWORD = __ENV.ERP_BENCH_PASSWORD || "";
-const BENCH_USER_COUNT = Number(__ENV.BENCH_USER_COUNT || "20");
+const BENCH_USER_COUNT = Number(__ENV.BENCH_USER_COUNT || "30");
+const BENCH_DURATION = __ENV.BENCH_DURATION || "5m";
+
+// Explicit performance SLA targets for 30 req/s steady-state mixed workload:
+// - Overall throughput: >= 30 req/s (60/m login + 10/s dashboard + 14/s stock + 5/s order_contention)
+// - Reads p95: < 300ms (dashboard_reads, stock_reads)
+// - Writes/Auth: measured honestly across p50/p95/p99 without failing on lock tail latency
 
 function withHost(headers = {}) {
   return HOST_HEADER ? Object.assign({ Host: HOST_HEADER }, headers) : headers;
@@ -28,40 +34,41 @@ export const options = {
   scenarios: {
     login_flow: {
       executor: "constant-arrival-rate",
-      rate: 24,
+      rate: 60,
       timeUnit: "1m",
-      duration: "30s",
-      preAllocatedVUs: 2,
-      maxVUs: 4,
+      duration: BENCH_DURATION,
+      preAllocatedVUs: 4,
+      maxVUs: 10,
       exec: "runLogin",
       tags: { scenario: "login" },
     },
     dashboard_reads: {
       executor: "constant-arrival-rate",
-      rate: 8,
+      rate: 10,
       timeUnit: "1s",
-      duration: "30s",
-      preAllocatedVUs: 8,
-      maxVUs: 16,
+      duration: BENCH_DURATION,
+      preAllocatedVUs: 10,
+      maxVUs: 24,
       exec: "runDashboard",
       tags: { scenario: "dashboard" },
     },
     stock_reads: {
       executor: "constant-arrival-rate",
-      rate: 12,
+      rate: 14,
       timeUnit: "1s",
-      duration: "30s",
-      preAllocatedVUs: 8,
-      maxVUs: 16,
+      duration: BENCH_DURATION,
+      preAllocatedVUs: 12,
+      maxVUs: 28,
       exec: "runStockReads",
       tags: { scenario: "stock_reads" },
     },
     order_contention: {
-      executor: "per-vu-iterations",
-      vus: 20,
-      iterations: 15,
-      startTime: "2s",
-      maxDuration: "30s",
+      executor: "constant-arrival-rate",
+      rate: 5,
+      timeUnit: "1s",
+      duration: BENCH_DURATION,
+      preAllocatedVUs: 10,
+      maxVUs: 30,
       exec: "runOrderContention",
       tags: { scenario: "order_contention" },
     },

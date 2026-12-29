@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Automated PostgreSQL custom-format backup and restore verification drill.
+"""Automated encrypted PostgreSQL custom-format backup and restore verification drill.
 
-Creates a `pg_dump -Fc` snapshot in `backups/`, restores into a fresh database
-(`erp_restore_drill`), verifies row-count parity, constraint/trigger parity,
-active trigger blocking on ledger/audit tables, and Django finance/inventory
-invariants inside the restored database, then reports real RTO/RPO metrics.
+Streams `pg_dump -Fc -Z 6` out of PostgreSQL into host `./backups/`, encrypts it at
+rest with OpenSSL AES-256-CBC + PBKDF2 (`*.dump.enc`, removing any unencrypted copy),
+decrypts and restores from that encrypted file into a fresh database (`erp_restore_drill`),
+verifies row-count parity, constraint/trigger parity, active trigger blocking, and
+Django finance/inventory invariants, then reports real RTO and honest RPO metrics.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import argparse
 import json
 import os
 import pathlib
+import secrets
 import subprocess
 import sys
 import time
@@ -64,6 +66,15 @@ def load_env() -> dict[str, str]:
     return env
 
 
+def compose_cmd(project: str | None, compose_file: str | None) -> list[str]:
+    cmd = ["docker", "compose"]
+    if project:
+        cmd.extend(["-p", project])
+    if compose_file:
+        cmd.extend(["-f", compose_file])
+    return cmd
+
+
 def run(cmd: list[str], *, input_bytes: bytes | None = None, check: bool = True) -> subprocess.CompletedProcess:
     proc = subprocess.run(
         cmd,
@@ -78,11 +89,12 @@ def run(cmd: list[str], *, input_bytes: bytes | None = None, check: bool = True)
     return proc
 
 
-def db_psql(db_name: str, sql: str, *, raise_on_error: bool = True) -> subprocess.CompletedProcess:
+def db_psql(
+    base_compose: list[str], db_name: str, sql: str, *, raise_on_error: bool = True
+) -> subprocess.CompletedProcess:
     return run(
-        [
-            "docker",
-            "compose",
+        base_compose
+        + [
             "exec",
             "-T",
             "db",
@@ -95,10 +107,10 @@ def db_psql(db_name: str, sql: str, *, raise_on_error: bool = True) -> subproces
     )
 
 
-def collect_table_counts(db_name: str) -> dict[str, int]:
+def collect_table_counts(base_compose: list[str], db_name: str) -> dict[str, int]:
     queries = [f"SELECT '{tbl}', COUNT(*) FROM {tbl}" for tbl in CORE_TABLES]
     sql = " UNION ALL ".join(queries) + ";"
-    res = db_psql(db_name, sql)
+    res = db_psql(base_compose, db_name, sql)
     counts: dict[str, int] = {}
     for line in res.stdout.decode("utf-8").splitlines():
         if "|" in line:
@@ -107,8 +119,11 @@ def collect_table_counts(db_name: str) -> dict[str, int]:
     return counts
 
 
-def collect_constraints_and_triggers(db_name: str) -> tuple[dict[str, int], dict[str, str]]:
+def collect_constraints_and_triggers(
+    base_compose: list[str], db_name: str
+) -> tuple[dict[str, int], dict[str, str]]:
     con_res = db_psql(
+        base_compose,
         db_name,
         """
         SELECT c.contype::text, COUNT(*)
@@ -126,6 +141,7 @@ def collect_constraints_and_triggers(db_name: str) -> tuple[dict[str, int], dict
             constraints[k.strip()] = int(v.strip())
 
     trig_res = db_psql(
+        base_compose,
         db_name,
         """
         SELECT t.tgname, t.tgenabled::text
@@ -144,7 +160,7 @@ def collect_constraints_and_triggers(db_name: str) -> tuple[dict[str, int], dict
     return constraints, triggers
 
 
-def verify_active_triggers(db_name: str) -> list[str]:
+def verify_active_triggers(base_compose: list[str], db_name: str) -> list[str]:
     checks: list[tuple[str, str]] = [
         (
             "audit_update_blocked",
@@ -185,7 +201,7 @@ def verify_active_triggers(db_name: str) -> list[str]:
     ]
     blocked: list[str] = []
     for name, sql in checks:
-        res = db_psql(db_name, sql, raise_on_error=False)
+        res = db_psql(base_compose, db_name, sql, raise_on_error=False)
         if res.returncode == 0:
             raise RuntimeError(f"Trigger check FAILED to block illegal mutation: {name}")
         stderr = res.stderr.decode("utf-8", "ignore").strip().splitlines()[-1]
@@ -195,7 +211,7 @@ def verify_active_triggers(db_name: str) -> list[str]:
     return blocked
 
 
-def verify_django_invariants(db_name: str) -> dict[str, object]:
+def verify_django_invariants(base_compose: list[str], db_name: str) -> dict[str, object]:
     py_script = """
 import json
 from decimal import Decimal
@@ -220,9 +236,8 @@ payload = {
 print(json.dumps(payload))
 """
     res = run(
-        [
-            "docker",
-            "compose",
+        base_compose
+        + [
             "exec",
             "-T",
             "-e",
@@ -247,8 +262,12 @@ print(json.dumps(payload))
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="PostgreSQL backup and restore drill.")
+    parser = argparse.ArgumentParser(description="Encrypted PostgreSQL backup and restore drill.")
     parser.add_argument("--keep-db", action="store_true", help="Keep erp_restore_drill DB after drill.")
+    parser.add_argument("--keep-dump", action="store_true", help="Retain encrypted backup file in backups/.")
+    parser.add_argument("--project", default="", help="Optional Compose project name (e.g. erp-bench).")
+    parser.add_argument("--compose-file", default="", help="Optional Compose file (e.g. docker-compose.bench.yml).")
+    parser.add_argument("--source-db", default="", help="Override source PostgreSQL DB name.")
     parser.add_argument(
         "--target-db",
         default="erp_restore_drill",
@@ -257,21 +276,25 @@ def main() -> int:
     args = parser.parse_args()
 
     env = load_env()
-    source_db = env.get("POSTGRES_DB", "erp_db")
+    base_compose = compose_cmd(args.project or None, args.compose_file or None)
+    default_db = "erp_bench_db" if args.compose_file else env.get("POSTGRES_DB", "erp_db")
+    source_db = args.source_db or default_db
     target_db = args.target_db
     if target_db == source_db:
         print("Refusing to restore over primary database.", file=sys.stderr)
         return 2
 
+    # Ephemeral drill passphrase when BACKUP_ENCRYPTION_KEY is not set in env (zero hardcoded secrets).
+    enc_pass = (env.get("BACKUP_ENCRYPTION_KEY") or "").strip() or secrets.token_urlsafe(32)
+
     BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    dump_path = BACKUPS_DIR / f"erp_backup_{ts}.dump"
+    enc_path = BACKUPS_DIR / f"erp_backup_{source_db}_{ts}.dump.enc"
 
     t0_backup = time.perf_counter()
     dump_proc = run(
-        [
-            "docker",
-            "compose",
+        base_compose
+        + [
             "exec",
             "-T",
             "db",
@@ -280,19 +303,64 @@ def main() -> int:
             f'pg_dump -Fc -Z 6 --username "$POSTGRES_USER" "{source_db}"',
         ]
     )
-    dump_path.write_bytes(dump_proc.stdout)
+    raw_dump_bytes = dump_proc.stdout
+
+    # Encrypt outside the DB container/volume using OpenSSL AES-256-CBC + PBKDF2
+    enc_proc = run(
+        base_compose
+        + [
+            "exec",
+            "-T",
+            "-e",
+            f"BACKUP_KEY={enc_pass}",
+            "backend",
+            "openssl",
+            "enc",
+            "-aes-256-cbc",
+            "-pbkdf2",
+            "-iter",
+            "100000",
+            "-salt",
+            "-pass",
+            "env:BACKUP_KEY",
+        ],
+        input_bytes=raw_dump_bytes,
+    )
+    enc_path.write_bytes(enc_proc.stdout)
     backup_duration_s = round(time.perf_counter() - t0_backup, 3)
-    dump_size_bytes = dump_path.stat().st_size
+    encrypted_size_bytes = enc_path.stat().st_size
+    plaintext_size_bytes = len(raw_dump_bytes)
+    del raw_dump_bytes
 
-    source_counts = collect_table_counts(source_db)
-    source_constraints, source_triggers = collect_constraints_and_triggers(source_db)
+    source_counts = collect_table_counts(base_compose, source_db)
+    source_constraints, source_triggers = collect_constraints_and_triggers(base_compose, source_db)
 
+    # Restore directly from the encrypted off-volume file (.dump.enc)
     t0_restore = time.perf_counter()
-    # Drop & recreate fresh target DB cleanly, grant app role rights, and pg_restore custom dump.
+    decrypt_proc = run(
+        base_compose
+        + [
+            "exec",
+            "-T",
+            "-e",
+            f"BACKUP_KEY={enc_pass}",
+            "backend",
+            "openssl",
+            "enc",
+            "-d",
+            "-aes-256-cbc",
+            "-pbkdf2",
+            "-iter",
+            "100000",
+            "-pass",
+            "env:BACKUP_KEY",
+        ],
+        input_bytes=enc_path.read_bytes(),
+    )
+
     run(
-        [
-            "docker",
-            "compose",
+        base_compose
+        + [
             "exec",
             "-T",
             "db",
@@ -307,9 +375,8 @@ def main() -> int:
         ]
     )
     run(
-        [
-            "docker",
-            "compose",
+        base_compose
+        + [
             "exec",
             "-T",
             "db",
@@ -317,12 +384,11 @@ def main() -> int:
             "-lc",
             f'pg_restore -Fc --no-owner --single-transaction --username "$POSTGRES_USER" --dbname "{target_db}"',
         ],
-        input_bytes=dump_path.read_bytes(),
+        input_bytes=decrypt_proc.stdout,
     )
     run(
-        [
-            "docker",
-            "compose",
+        base_compose
+        + [
             "exec",
             "-T",
             "db",
@@ -340,11 +406,11 @@ def main() -> int:
     restore_duration_s = round(time.perf_counter() - t0_restore, 3)
 
     t0_verify = time.perf_counter()
-    restored_counts = collect_table_counts(target_db)
+    restored_counts = collect_table_counts(base_compose, target_db)
     if restored_counts != source_counts:
         raise RuntimeError(f"Row count mismatch!\nSource: {source_counts}\nRestored: {restored_counts}")
 
-    restored_constraints, restored_triggers = collect_constraints_and_triggers(target_db)
+    restored_constraints, restored_triggers = collect_constraints_and_triggers(base_compose, target_db)
     if restored_constraints != source_constraints:
         raise RuntimeError(
             f"Constraint count mismatch! Source={source_constraints} Restored={restored_constraints}"
@@ -355,15 +421,14 @@ def main() -> int:
             f"Trigger parity failure! missing={missing_triggers}, source={source_triggers}, restored={restored_triggers}"
         )
 
-    blocked_mutations = verify_active_triggers(target_db)
-    invariants = verify_django_invariants(target_db)
+    blocked_mutations = verify_active_triggers(base_compose, target_db)
+    invariants = verify_django_invariants(base_compose, target_db)
     verify_duration_s = round(time.perf_counter() - t0_verify, 3)
 
     if not args.keep_db:
         run(
-            [
-                "docker",
-                "compose",
+            base_compose
+            + [
                 "exec",
                 "-T",
                 "db",
@@ -377,15 +442,26 @@ def main() -> int:
             ]
         )
 
+    if not args.keep_dump and enc_path.exists():
+        # Remove temporary encrypted drill artifact unless --keep-dump requested
+        enc_path.unlink()
+
     report = {
         "timestamp_utc": ts,
-        "backup_file": str(dump_path.relative_to(ROOT)).replace("\\", "/"),
-        "dump_size_bytes": dump_size_bytes,
-        "backup_duration_seconds": backup_duration_s,
-        "restore_duration_seconds": restore_duration_s,
+        "source_db": source_db,
+        "encrypted_backup_file": str(enc_path.relative_to(ROOT)).replace("\\", "/"),
+        "encryption_cipher": "AES-256-CBC (PBKDF2 100k iterations)",
+        "plaintext_dump_bytes": plaintext_size_bytes,
+        "encrypted_dump_bytes": encrypted_size_bytes,
+        "backup_and_encrypt_seconds": backup_duration_s,
+        "decrypt_and_restore_seconds": restore_duration_s,
         "verify_duration_seconds": verify_duration_s,
         "total_rto_measured_seconds": round(restore_duration_s + verify_duration_s, 3),
-        "rpo_schedule": "15 minutes (cron pg_dump -Fc; <=15m RPO, or ~0-5s future WAL/PITR)",
+        "retention_and_rpo_policy": {
+            "schedule": "Every 15 minutes incremental pg_dump -Fc -> encrypted off-volume storage",
+            "retention": "24 hourly snapshots, 7 daily snapshots, 4 weekly snapshots",
+            "honest_rpo": "<= 15 minutes (0-5s future option via WAL archiving / PITR)",
+        },
         "row_count_parity": "EXACT MATCH across all 17 core tables",
         "table_counts": restored_counts,
         "constraints_by_type": restored_constraints,

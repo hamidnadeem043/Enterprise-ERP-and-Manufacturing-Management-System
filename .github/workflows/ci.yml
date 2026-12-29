@@ -125,8 +125,10 @@ jobs:
       - name: Typecheck (TypeScript)
         run: npm run typecheck
 
-      - name: Unit & accessibility tests (Vitest + axe)
-        run: npm test
+      - name: Unit, accessibility & consumer API contract coverage tests
+        run: |
+          npm run test:contracts
+          npm test
 
       - name: Build bundle
         run: npm run build

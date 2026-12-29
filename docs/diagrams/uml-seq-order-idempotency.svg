@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="740" viewBox="0 0 1320 740" role="img" aria-label="UML Sequence Diagram — Sales Order Creation with Idempotency &amp; Deterministic Locking">
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1D4E89"/>
+  </marker>
+  <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#5B6676"/>
+  </marker>
+  <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#0F8B8D"/>
+  </marker>
+  <marker id="arrow-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#B42318"/>
+  </marker>
+  <marker id="diamond-comp" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="11" markerHeight="8" orient="auto">
+    <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#0F1B2D" stroke="#0F1B2D"/>
+  </marker>
+</defs>
+<rect width="1320" height="740" fill="#FFFFFF"/>
+<rect x="0" y="0" width="1320" height="64" fill="#0F1B2D"/>
+<text x="28" y="29" fill="#FFFFFF" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="600">UML Sequence Diagram — Sales Order Creation with Idempotency &amp; Deterministic Locking</text>
+<text x="28" y="49" fill="#C9D3E3" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12">Enforces Idempotency-Key deduplication + canonical sorted (product_id, warehouse_id) SELECT FOR UPDATE inside transaction.atomic()</text>
+<rect x="32" y="85" width="156" height="44" rx="6" fill="#E8F0FA" stroke="#1D4E89" stroke-width="1.4"/>
+<text x="110" y="104" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600">Client / React</text>
+<text x="110" y="120" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">REST POST + JWT</text>
+<line x1="110" y1="129" x2="110" y2="705" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5,5"/>
+<rect x="257" y="85" width="156" height="44" rx="6" fill="#E8F0FA" stroke="#1D4E89" stroke-width="1.4"/>
+<text x="335" y="104" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600">SalesView</text>
+<text x="335" y="120" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">DRF + RBAC</text>
+<line x1="335" y1="129" x2="335" y2="705" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5,5"/>
+<rect x="502" y="85" width="156" height="44" rx="6" fill="#E8F0FA" stroke="#1D4E89" stroke-width="1.4"/>
+<text x="580" y="104" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600">sales.services</text>
+<text x="580" y="120" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">create_sales_order()</text>
+<line x1="580" y1="129" x2="580" y2="705" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5,5"/>
+<rect x="767" y="85" width="156" height="44" rx="6" fill="#E8F0FA" stroke="#1D4E89" stroke-width="1.4"/>
+<text x="845" y="104" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600">inventory.services</text>
+<text x="845" y="120" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">reserve_stock_batch()</text>
+<line x1="845" y1="129" x2="845" y2="705" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5,5"/>
+<rect x="1062" y="85" width="156" height="44" rx="6" fill="#E8F0FA" stroke="#1D4E89" stroke-width="1.4"/>
+<text x="1140" y="104" text-anchor="middle" fill="#0F1B2D" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="600">PostgreSQL 16</text>
+<text x="1140" y="120" text-anchor="middle" fill="#5B6676" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10">ACID + Triggers</text>
+<line x1="1140" y1="129" x2="1140" y2="705" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5,5"/>
+<rect x="495" y="150" width="735" height="530" rx="6" fill="none" stroke="#0F8B8D" stroke-width="1.5" stroke-dasharray="6,4"/>
+<rect x="495" y="150" width="215" height="22" rx="4" fill="#E6F5F5" stroke="#0F8B8D"/>
+<text x="602" y="165" text-anchor="middle" fill="#0F1B2D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600">transaction.atomic() BEGIN</text>
+<line x1="110" y1="195" x2="335" y2="195" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="79.6" y="178" width="284.8" height="15" rx="3" fill="#FFFFFF"/>
+<text x="222" y="189" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">POST /api/v1/sales/orders/ (Idempotency-Key)</text>
+<line x1="335" y1="225" x2="580" y2="225" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="345.6" y="208" width="222.8" height="15" rx="3" fill="#FFFFFF"/>
+<text x="457" y="219" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">validate serializer + RBAC + scope</text>
+<line x1="580" y1="260" x2="1140" y2="260" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="689.7" y="243" width="340.6" height="15" rx="3" fill="#FFFFFF"/>
+<text x="860" y="254" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">INSERT sales_idempotencyrecord ON CONFLICT DO NOTHING</text>
+<rect x="520" y="278" width="690" height="108" rx="4" fill="#F8FAFC" stroke="#CBD5E1"/>
+<text x="532" y="294" fill="#0F1B2D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600">alt [Key already exists]</text>
+<line x1="1140" y1="315" x2="580" y2="315" stroke="#5B6676" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-muted)"/>
+<rect x="705.2" y="298" width="309.6" height="15" rx="3" fill="#FFFFFF"/>
+<text x="860" y="309" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">SELECT * FROM sales_idempotencyrecord FOR UPDATE</text>
+<line x1="580" y1="343" x2="110" y2="343" stroke="#0F8B8D" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-teal)"/>
+<rect x="193.29999999999998" y="326" width="303.40000000000003" height="15" rx="3" fill="#FFFFFF"/>
+<text x="345" y="337" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">same request_hash -&gt; 201 Replay cached response</text>
+<line x1="580" y1="372" x2="110" y2="372" stroke="#B42318" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-red)"/>
+<rect x="171.6" y="355" width="346.8" height="15" rx="3" fill="#FFFFFF"/>
+<text x="345" y="366" text-anchor="middle" fill="#B42318" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">different request_hash -&gt; 409 IdempotencyConflictError</text>
+<rect x="520" y="402" width="690" height="260" rx="4" fill="#E8F0FA" fill-opacity="0.35" stroke="#1D4E89"/>
+<text x="532" y="419" fill="#0F1B2D" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5" font-weight="600">else [New request — canonical deadlock-free reservation]</text>
+<line x1="580" y1="448" x2="845" y2="448" stroke="#0F8B8D" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+<rect x="569.6" y="431" width="284.8" height="15" rx="3" fill="#FFFFFF"/>
+<text x="712" y="442" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">Sort lines by (product_id, warehouse_id) ASC</text>
+<line x1="845" y1="480" x2="1140" y2="480" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="858.9" y="463" width="266.20000000000005" height="15" rx="3" fill="#FFFFFF"/>
+<text x="992" y="474" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">FOR UPDATE (product_id, warehouse_id) ASC</text>
+<line x1="845" y1="512" x2="1140" y2="512" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="831.0" y="495" width="322.0" height="15" rx="3" fill="#FFFFFF"/>
+<text x="992" y="506" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">UPDATE qty_reserved += qty  [CHECK available &gt;= 0]</text>
+<line x1="845" y1="544" x2="1140" y2="544" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="787.6" y="527" width="408.8" height="15" rx="3" fill="#FFFFFF"/>
+<text x="992" y="538" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">INSERT inventory_inventorytransaction (RESERVATION, append-only)</text>
+<line x1="580" y1="578" x2="1140" y2="578" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="680.4" y="561" width="359.2" height="15" rx="3" fill="#FFFFFF"/>
+<text x="860" y="572" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">INSERT SalesOrder(RESERVED) + SalesOrderLines + AuditLog</text>
+<line x1="580" y1="610" x2="1140" y2="610" stroke="#1D4E89" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="683.5" y="593" width="353.0" height="15" rx="3" fill="#FFFFFF"/>
+<text x="860" y="604" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">UPDATE idempotencyrecord (status=201, payload) + COMMIT</text>
+<line x1="580" y1="644" x2="110" y2="644" stroke="#0F8B8D" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arrow-teal)"/>
+<rect x="187.1" y="627" width="315.8" height="15" rx="3" fill="#FFFFFF"/>
+<text x="345" y="638" text-anchor="middle" fill="#1B2430" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="10.5">201 Created (X-Trace-Id + Order + Reserved Stock)</text>
+</svg>

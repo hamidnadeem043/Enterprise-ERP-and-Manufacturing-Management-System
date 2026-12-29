@@ -8,7 +8,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("setup", "run", "down", "logs", "migrate", "seed", "test", "test-local-sqlite", "lint", "schema")]
+    [ValidateSet("setup", "run", "down", "logs", "migrate", "seed", "demo", "bench-up", "bench-down", "test", "test-local-sqlite", "lint", "schema")]
     [string]$Task
 )
 
@@ -35,7 +35,7 @@ try {
         "setup" {
             if (-not (Test-Path ".env")) {
                 Copy-Item ".env.example" ".env"
-                Write-Host "Created .env from .env.example — replace CHANGE_ME values before running."
+                Write-Host "Created .env from .env.example -- replace CHANGE_ME values before running."
             }
             docker compose build
         }
@@ -53,6 +53,49 @@ try {
         }
         "seed" {
             docker compose exec backend python manage.py seed_demo_data
+        }
+        "demo" {
+            docker compose down -v
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            docker compose up -d --build
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host "Waiting for backend and PostgreSQL to accept database checks..."
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+                docker compose exec -T backend python manage.py check --database default *> $null
+                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+                Start-Sleep -Seconds 2
+            }
+            if (-not $ready) {
+                throw "Backend did not become ready within 60 seconds."
+            }
+            docker compose exec -T backend python manage.py migrate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            docker compose exec -T backend python manage.py create_initial_admin
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            docker compose exec -T backend python manage.py seed_demo_data
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            docker compose exec -T backend python manage.py seed_dev_users
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Write-Host "Clean demo stack ready at http://localhost:8080 (zero benchmark rows)."
+        }
+        "bench-up" {
+            docker compose -p erp-bench -f docker-compose.bench.yml up -d --build
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+                docker compose -p erp-bench -f docker-compose.bench.yml exec -T backend python manage.py check --database default *> $null
+                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+                Start-Sleep -Seconds 2
+            }
+            if (-not $ready) { throw "Benchmark stack did not become ready within 60 seconds." }
+            docker compose -p erp-bench -f docker-compose.bench.yml exec -T backend python manage.py migrate
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            docker compose -p erp-bench -f docker-compose.bench.yml exec -T backend python manage.py create_initial_admin
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+        "bench-down" {
+            docker compose -p erp-bench -f docker-compose.bench.yml down -v
         }
         "test" {
             $py = Get-BackendPython

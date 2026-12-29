@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:contracts": "vitest run contracts/consumer-contract.test.ts",
     "generate:types": "openapi-typescript ../docs/api/openapi.yaml -o src/api/schema.d.ts",
     "storybook": "storybook dev -p 6006 --disable-telemetry",
     "build-storybook": "storybook build --disable-telemetry",

@@ -1,0 +1,137 @@
+# Isolated High-Volume Benchmark Stack (never shares DB volume or ports with clean demo).
+# Run via:
+#   docker compose -p erp-bench -f docker-compose.bench.yml up -d --build
+
+services:
+  db:
+    image: postgres:16.6-alpine
+    restart: unless-stopped
+    user: postgres
+    environment:
+      POSTGRES_DB: erp_bench_db
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?Set POSTGRES_ADMIN_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:?Set POSTGRES_APP_USER in .env}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
+    volumes:
+      - postgres_bench_data:/var/lib/postgresql/data
+      - ./infra/postgres/01-init-app-user.sh:/docker-entrypoint-initdb.d/01-init-app-user.sh:ro
+    networks:
+      - erp_bench_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: erp_bench_db
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_CONN_MAX_AGE: ${BENCH_CONN_MAX_AGE:-60}
+    command:
+      - sh
+      - -c
+      - "gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${BENCH_GUNICORN_WORKERS:-6} --keep-alive 5 --timeout 60"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8002:8000"
+    networks:
+      - erp_bench_internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  backend-replica:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: erp_bench_db
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      DJANGO_CONN_MAX_AGE: ${BENCH_CONN_MAX_AGE:-60}
+    command:
+      - sh
+      - -c
+      - "gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${BENCH_GUNICORN_WORKERS:-6} --keep-alive 5 --timeout 60"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - erp_bench_internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
+        VITE_APP_NAME: ${VITE_APP_NAME:-Apex ERP}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+      backend-replica:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8080"
+    networks:
+      - erp_bench_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+networks:
+  erp_bench_internal:
+    driver: bridge
+
+volumes:
+  postgres_bench_data:

@@ -25,7 +25,7 @@ The backend is a **modular monolith** (`backend/apps/`) with one Django app per 
 - Versioned REST API under `/api/v1/` with OpenAPI spec committed at [docs/api/openapi.yaml](docs/api/openapi.yaml) and TypeScript types generated in [frontend/src/api/schema.d.ts](frontend/src/api/schema.d.ts).
 - **Documentation:**
   - Architecture (C4 Context, Container, Component & ER Diagrams): [docs/architecture.md](docs/architecture.md)
-  - Architecture Decision Records (`16` ADRs): [docs/adr/README.md](docs/adr/README.md)
+  - Architecture Decision Records (`17` ADRs): [docs/adr/README.md](docs/adr/README.md)
   - API Versioning & Contract Policy: [docs/api/versioning-policy.md](docs/api/versioning-policy.md)
   - Performance, k6 & Resilience Report: [docs/performance-and-resilience.md](docs/performance-and-resilience.md)
   - SLOs, Alerts & Error Budgets: [docs/slo-and-error-budget.md](docs/slo-and-error-budget.md)
@@ -40,19 +40,23 @@ The backend is a **modular monolith** (`backend/apps/`) with one Django app per 
 
 ## Quick Start (One-Command Stack)
 
-1. Copy the environment template and replace every `CHANGE_ME_*` value (never commit `.env`):
+1. Copy `.env.example` to `.env` and replace every `CHANGE_ME_*` value (never commit `.env`):
    ```powershell
    Copy-Item .env.example .env
    ```
    Set `DJANGO_SETTINGS_MODULE=config.settings.dev` for local Docker testing with `seed_dev_users` (use `config.settings.prod` behind HTTPS termination in production).
 
-2. Start PostgreSQL, Django backend, React/Nginx frontend, Prometheus, and Grafana with one command:
+2. **Recommended clean demo reset (one command — zero benchmark rows):**
+   ```powershell
+   .\scripts\dev.ps1 -Task demo
+   # or on macOS / Linux:
+   make demo
+   ```
+   This resets `erp_db`, builds and starts PostgreSQL, dual backend replicas, Nginx frontend, Prometheus, and Grafana, runs migrations, creates the initial admin (`create_initial_admin`), seeds synthetic furniture-factory demo data (`seed_demo_data`), and creates all 7 role users (`seed_dev_users`). Benchmark volume is kept isolated in a separate stack (`.\scripts\dev.ps1 -Task bench-up` / `make bench-up` using `docker-compose.bench.yml`).
+
+3. Manual Compose step-by-step alternative:
    ```powershell
    docker compose up -d --build
-   ```
-
-3. Run migrations and idempotent bootstrap/seed commands:
-   ```powershell
    docker compose exec -T backend python manage.py migrate
    docker compose exec -T backend python manage.py create_initial_admin
    docker compose exec -T backend python manage.py seed_demo_data
@@ -136,3 +140,23 @@ Captured automatically by Playwright against the live Docker Compose stack using
 ### Urdu Navigation & RTL Layout Proof
 
 ![Urdu RTL App Shell](docs/screenshots/app-shell-urdu-rtl.png)
+
+---
+
+## AI-Assisted Development Disclosure
+
+In accordance with academic integrity requirements for **Software Architecture and Design (Project 5)**:
+
+- **Tools Used:** Antigravity / Gemini coding assistant (used interactively inside the development workspace for scaffolding boilerplate views/serializers, generating synthetic furniture-factory fixture datasets, authoring test-matrix cases and Playwright/Vitest scaffolding, drafting Mermaid/SVG architecture diagrams, and assisting with debugging SQLite vs. PostgreSQL test environment issues and Nginx/OpenSSL TLS wiring).
+- **Human Verification & Responsibility:** Every architectural decision (17 ADRs), PostgreSQL database trigger (`BEFORE UPDATE OR DELETE`, `DEFERRABLE INITIALLY DEFERRED` GL balance trigger), `SELECT ... FOR UPDATE` deterministic lock ordering, `Idempotency-Key` SHA-256 conflict semantics, STRIDE threat model mitigation, and performance/chaos measurement was reviewed, executed against live PostgreSQL 16 and Chromium instances, and validated directly in CI and manual stack runs. No external real personal, financial, or company data was supplied or generated.
+
+---
+
+## Oral Defense Guide (Per-Member Ownership Walkthrough)
+
+| Role / Focus Area | Modules & Files to Explain | Key Design Invariants to Defend |
+|---|---|---|
+| **1. Architecture, Auth & Access Control** | `backend/config/settings/`, `backend/apps/accounts/`, `backend/apps/audit/`, `docs/adr/0001`–`0007` | Modular monolith boundaries; Argon2id + per-`(ip, username)` throttling + lockout & admin unlock; memory-only access JWT + `HttpOnly; Secure; SameSite=Strict` rotating refresh cookie + CSRF; deny-by-default RBAC & company-scoped IDOR protection; append-only `AuditLog` trigger (`audit.0002`) with field-level redaction. |
+| **2. Inventory, Sales & Concurrency** | `backend/apps/inventory/`, `backend/apps/sales/`, `docs/adr/0008`–`0009` | Append-only `InventoryTransaction` ledger vs. `StockBalance` summary row; `transaction.atomic()` + sorted `(product_id, warehouse_id)` `SELECT ... FOR UPDATE` preventing negative/oversold stock and lock deadlocks; `SalesOrderLine` price snapshot (`Decimal`); `IdempotencyRecord` SHA-256 conflict detection (`409`). |
+| **3. Procurement, Manufacturing & Finance** | `backend/apps/procurement/`, `backend/apps/manufacturing/`, `backend/apps/finance/`, `docs/adr/0010`–`0015` | Service + DB `CHECK` Separation of Duties (`requester != reviewer`, manual journal `created_by != posted_by`); versioned BOMs + DFS cycle guard; moving weighted-average cost inside locked receipts/production; automatic `DR=CR` GL postings (`finance.0002` deferred trigger) and exact sub-ledger-to-GL reconciliation (`$0.00` variance). |
+| **4. Frontend SPA, Contracts, HA & Security Ops** | `frontend/src/`, `frontend/contracts/`, `frontend/tests/e2e/`, `docker-compose*.yml`, `infra/`, `scripts/` | Token-driven accessible UI (WCAG 2.2 AA verified via `check_design_contrast.py` + `axe-core`), OpenAPI 3 consumer scanner + provider JSON-Schema contract tests (`66` endpoints), dual backend replicas + Nginx failover, encrypted `pg_dump -Fc` backup/restore drill, `k6` 5-minute contention benchmarks, chaos recovery, Prometheus/Grafana SLOs, and `gitleaks`/ZAP CI gates. |
