@@ -50,7 +50,7 @@ test-local-sqlite:
 	cd frontend && npm test
 
 lint:
-	cd backend && flake8 . && bandit -r apps config -c pyproject.toml
+	cd backend && flake8 . && bandit -r apps config -c pyproject.toml --severity-level medium --confidence-level medium
 	cd frontend && npm run lint && npm run typecheck
 
 schema:

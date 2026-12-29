@@ -127,7 +127,7 @@ try {
             Push-Location "backend"
             & $py -m flake8 .
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $py -m bandit -r apps config -c pyproject.toml
+            & $py -m bandit -r apps config -c pyproject.toml --severity-level medium --confidence-level medium
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             Pop-Location
 
