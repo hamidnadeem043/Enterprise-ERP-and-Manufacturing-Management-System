@@ -59,13 +59,20 @@
 
 - **Targets & Retention Policy (Honest & Verified):**
   - **RTO (Measured):** **`11.24 seconds`** on the benchmark-sized encrypted DB (`7.19s` AES-256 decrypt + `pg_restore` + `4.05s` automated parity/trigger/invariant checks; `~7.05s` on small demo seed). Target `<= 30 minutes` as database grows further.
-  - **Schedule:** Automated every `15 minutes` via cron/scheduler streaming `pg_dump -Fc -Z 6` off-volume into encrypted storage (`backups/*.dump.enc`, encrypted via OpenSSL `AES-256-CBC` with PBKDF2 `100,000` iterations; plaintext dumps are never persisted or committed).
+  - **Schedule:** Automated every `15 minutes` via cron/scheduler streaming `pg_dump -Fc -Z 6` off-volume into gitignored `./backups/` (`backups/*.dump.enc`, encrypted via OpenSSL `AES-256-CBC` with PBKDF2 `100,000` iterations; plaintext dumps are never persisted or committed).
   - **Retention:** `24` hourly snapshots, `7` daily snapshots, and `4` weekly snapshots (oldest rotated automatically after checksum verification).
   - **RPO (Honest):** **`<= 15 minutes`** under scheduled `pg_dump -Fc` snapshots; single PostgreSQL node remains a SPOF until WAL streaming replication (`~0–5s` RPO) is enabled ([ADR-0016](adr/0016-multi-replica-backend-ha-and-postgresql-spof.md)).
-  - **Automated Encrypted Backup & Fresh-DB Verification Drill:**
+  - **Encryption Key Storage & Recovery:**
+    - `BACKUP_ENCRYPTION_KEY` is read strictly from runtime environment / untracked `.env` (never committed; `.env.example` contains only `CHANGE_ME_*`).
+    - **Production Key Storage:** Store `BACKUP_ENCRYPTION_KEY` in a hardware-backed KMS / external Secrets Manager (AWS Secrets Manager, HashiCorp Vault, or Azure Key Vault) with strict IAM read access and dual-custodian break-glass escrow — **never** on the same host, Docker volume, or object-storage bucket as the `.dump.enc` archives.
+    - **Loss of Passphrase Recovery:** If `BACKUP_ENCRYPTION_KEY` is permanently lost and no KMS replica/escrow exists, historical `.dump.enc` archives are **cryptographically unrecoverable** (`AES-256-CBC` with PBKDF2 `100k` cannot be brute-forced). Immediate mitigation is restoring from a live streaming replica or taking a fresh unencrypted logical snapshot while provisioning a rotated `BACKUP_ENCRYPTION_KEY` at once.
+    - **Future Cipher Upgrade (Authenticated Encryption):** Current OpenSSL `AES-256-CBC` + PBKDF2 provides confidentiality but lacks built-in AEAD ciphertext authentication; migrating to **`age`** (X25519 public/private keys or scrypt with Poly1305 authentication) or **GPG** (`AES256` with MDC/AEAD) is planned so tampered or bit-rotted archives fail decryption deterministically with authenticated integrity verification.
+  - **Automated Encrypted Backup & Restore-From-a-Copy Verification Drill:**
   ```powershell
-  # Against clean demo stack:
+  # Against clean demo stack (copies archive to external temp directory + restores from copy):
   .\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py
+  # Restore from an explicit copied archive in another directory:
+  .\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py --restore-from C:\restore-staging\erp_backup.dump.enc
   # Against isolated benchmark-sized stack (10k+ orders / 150k+ ledger rows):
   .\backend\.venv\Scripts\python.exe scripts\backup_restore_drill.py --project erp-bench --compose-file docker-compose.bench.yml
   ```

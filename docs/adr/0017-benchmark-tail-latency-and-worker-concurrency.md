@@ -6,12 +6,15 @@
   1. An **unthrottled `20`-VU concurrent lock-burst** scenario (`per-vu-iterations` against a single `BENCH-CONTENTION` SKU row).
   2. A **steady `5`-minute mixed workload** (`30 req/s` target: `1/s` Argon2 login, `10/s` dashboard reads, `14/s` stock reads, `5/s` stock-contention orders), repeated **`3` times** with medians reported.
 
-## Observations (Before vs. After)
+## Observations (Before vs. After & Controlled Isolation)
 
 1. **Multi-threaded (`3 workers × 4 gthread` threads):** Under CPython GIL contention (`Argon2` password verification + JSON serialization), `order_contention p99` regressed sharply to `841.09 ms` under `20`-VU bursts. Multi-threading is **rejected** for this synchronous CPU+DB workload.
-2. **Process-per-worker scaling (`3` -> `6` sync workers/replica, `6` -> `12` total workers) + `CONN_MAX_AGE=60` + covering indexes (`finance.0004`, `inventory.0004`):**
-   - Under **steady `30 req/s` (`5m × 3` runs)** where contention arrival rate (`5 req/s`) stays below lock service capacity, eliminating worker starvation and TCP/PostgreSQL handshake churn improved every scenario dramatically (`dashboard p95`: `133.54 -> 63.27 ms`, `stock_reads p95`: `62.67 -> 18.99 ms`, `order_contention p95`: `128.07 -> 74.48 ms`, `login p95`: `220.57 -> 136.68 ms`).
-   - Under **simultaneous `20`-VU hot-row contention bursts**, however, doubling worker processes **worsened `order_contention` tail latency (`p95`: `378.41 -> 441.47 ms`, `p99`: `414.48 -> 508.28 ms`) and `login` (`p95`: `317.89 -> 377.48 ms`, `p99`: `405.39 -> 443.52 ms`)**.
+2. **Worker Count (`3 -> 6` sync workers/replica) + Persistent Connections (`CONN_MAX_AGE=60`):**
+   - Holding `0004` indexes off vs. on while keeping `6` workers and `CONN_MAX_AGE=60` constant proved that **nearly all steady `5m` (`30 req/s` target) HTTP latency gains** came from `6` workers + `CONN_MAX_AGE=60` (`dashboard p50`: `68.91 -> 28.76 ms`, `stock_reads p50`: `32.19 -> 9.63 ms`), not from the indexes alone (`dashboard p50`: `28.76` without `0004` vs. `29.61 ms` with `0004`).
+   - On a single-company ledger where `~100%` of `JournalEntry` rows are `'DEFAULT' / 'posted'`, PostgreSQL correctly keeps `Parallel Seq Scan` even with `finance.0004` present (`42.36 ms` vs. `46.21 ms` `EXPLAIN ANALYZE`).
+3. **Hot-Row Burst Regression (`20`-VU All-At-Once Contention):**
+   - Under simultaneous `20`-VU bursts against one `BENCH-CONTENTION` SKU row, doubling Gunicorn processes (`6 -> 12` total) **worsened `order_contention` tail latency (`p95`: `378.41 -> 441.47 ms`, `p99`: `414.48 -> 508.28 ms`) and `login` (`p95`: `317.89 -> 377.48 ms`, `p99`: `405.39 -> 443.52 ms`)**.
+   - Note that `30 req/s` is the paced k6 arrival target (`constant-arrival-rate`), **not** a measured saturation ceiling.
 
 ## Why Tail Latency Increases with More Workers Under Hot-Row Lock Contention
 

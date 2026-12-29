@@ -11,12 +11,14 @@ Django finance/inventory invariants, then reports real RTO and honest RPO metric
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
-import secrets
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 
@@ -261,6 +263,14 @@ print(json.dumps(payload))
     return data
 
 
+def sha256_file(path: pathlib.Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Encrypted PostgreSQL backup and restore drill.")
     parser.add_argument("--keep-db", action="store_true", help="Keep erp_restore_drill DB after drill.")
@@ -268,6 +278,11 @@ def main() -> int:
     parser.add_argument("--project", default="", help="Optional Compose project name (e.g. erp-bench).")
     parser.add_argument("--compose-file", default="", help="Optional Compose file (e.g. docker-compose.bench.yml).")
     parser.add_argument("--source-db", default="", help="Override source PostgreSQL DB name.")
+    parser.add_argument(
+        "--restore-from",
+        default="",
+        help="Optional path to an existing encrypted .dump.enc file in another directory to restore from.",
+    )
     parser.add_argument(
         "--target-db",
         default="erp_restore_drill",
@@ -284,79 +299,105 @@ def main() -> int:
         print("Refusing to restore over primary database.", file=sys.stderr)
         return 2
 
-    # Ephemeral drill passphrase when BACKUP_ENCRYPTION_KEY is not set in env (zero hardcoded secrets).
-    enc_pass = (env.get("BACKUP_ENCRYPTION_KEY") or "").strip() or secrets.token_urlsafe(32)
+    enc_pass = (env.get("BACKUP_ENCRYPTION_KEY") or "").strip()
+    if not enc_pass or enc_pass.startswith("CHANGE_ME_") or len(enc_pass) < 16:
+        print(
+            "BACKUP_ENCRYPTION_KEY must be set in environment or .env (>= 16 chars, non-placeholder).",
+            file=sys.stderr,
+        )
+        return 2
 
     BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    enc_path = BACKUPS_DIR / f"erp_backup_{source_db}_{ts}.dump.enc"
 
-    t0_backup = time.perf_counter()
-    dump_proc = run(
-        base_compose
-        + [
-            "exec",
-            "-T",
-            "db",
-            "sh",
-            "-lc",
-            f'pg_dump -Fc -Z 6 --username "$POSTGRES_USER" "{source_db}"',
-        ]
-    )
-    raw_dump_bytes = dump_proc.stdout
+    if args.restore_from:
+        enc_path = pathlib.Path(args.restore_from).resolve()
+        if not enc_path.exists():
+            print(f"Backup file not found: {enc_path}", file=sys.stderr)
+            return 2
+        backup_duration_s = 0.0
+        plaintext_size_bytes = 0
+        encrypted_size_bytes = enc_path.stat().st_size
+    else:
+        enc_path = BACKUPS_DIR / f"erp_backup_{source_db}_{ts}.dump.enc"
+        t0_backup = time.perf_counter()
+        dump_proc = run(
+            base_compose
+            + [
+                "exec",
+                "-T",
+                "db",
+                "sh",
+                "-lc",
+                f'pg_dump -Fc -Z 6 --username "$POSTGRES_USER" "{source_db}"',
+            ]
+        )
+        raw_dump_bytes = dump_proc.stdout
 
-    # Encrypt outside the DB container/volume using OpenSSL AES-256-CBC + PBKDF2
-    enc_proc = run(
-        base_compose
-        + [
-            "exec",
-            "-T",
-            "-e",
-            f"BACKUP_KEY={enc_pass}",
-            "backend",
-            "openssl",
-            "enc",
-            "-aes-256-cbc",
-            "-pbkdf2",
-            "-iter",
-            "100000",
-            "-salt",
-            "-pass",
-            "env:BACKUP_KEY",
-        ],
-        input_bytes=raw_dump_bytes,
-    )
-    enc_path.write_bytes(enc_proc.stdout)
-    backup_duration_s = round(time.perf_counter() - t0_backup, 3)
-    encrypted_size_bytes = enc_path.stat().st_size
-    plaintext_size_bytes = len(raw_dump_bytes)
-    del raw_dump_bytes
+        # Encrypt outside the DB container/volume using OpenSSL AES-256-CBC + PBKDF2
+        enc_proc = run(
+            base_compose
+            + [
+                "exec",
+                "-T",
+                "-e",
+                f"BACKUP_KEY={enc_pass}",
+                "backend",
+                "openssl",
+                "enc",
+                "-aes-256-cbc",
+                "-pbkdf2",
+                "-iter",
+                "100000",
+                "-salt",
+                "-pass",
+                "env:BACKUP_KEY",
+            ],
+            input_bytes=raw_dump_bytes,
+        )
+        enc_path.write_bytes(enc_proc.stdout)
+        backup_duration_s = round(time.perf_counter() - t0_backup, 3)
+        encrypted_size_bytes = enc_path.stat().st_size
+        plaintext_size_bytes = len(raw_dump_bytes)
+        del raw_dump_bytes
 
     source_counts = collect_table_counts(base_compose, source_db)
     source_constraints, source_triggers = collect_constraints_and_triggers(base_compose, source_db)
 
-    # Restore directly from the encrypted off-volume file (.dump.enc)
-    t0_restore = time.perf_counter()
-    decrypt_proc = run(
-        base_compose
-        + [
-            "exec",
-            "-T",
-            "-e",
-            f"BACKUP_KEY={enc_pass}",
-            "backend",
-            "openssl",
-            "enc",
-            "-d",
-            "-aes-256-cbc",
-            "-pbkdf2",
-            "-iter",
-            "100000",
-            "-pass",
-            "env:BACKUP_KEY",
-        ],
-        input_bytes=enc_path.read_bytes(),
-    )
+    # Restore-from-a-copy verification: copy encrypted archive to a completely separate
+    # directory, assert SHA-256 identity, and restore solely from that copied file.
+    copy_dir = pathlib.Path(tempfile.mkdtemp(prefix="erp_backup_copy_"))
+    try:
+        copied_enc_path = copy_dir / enc_path.name
+        shutil.copy2(enc_path, copied_enc_path)
+        orig_sha256 = sha256_file(enc_path)
+        copy_sha256 = sha256_file(copied_enc_path)
+        if orig_sha256 != copy_sha256:
+            raise RuntimeError("Copied encrypted backup SHA-256 mismatch!")
+
+        t0_restore = time.perf_counter()
+        decrypt_proc = run(
+            base_compose
+            + [
+                "exec",
+                "-T",
+                "-e",
+                f"BACKUP_KEY={enc_pass}",
+                "backend",
+                "openssl",
+                "enc",
+                "-d",
+                "-aes-256-cbc",
+                "-pbkdf2",
+                "-iter",
+                "100000",
+                "-pass",
+                "env:BACKUP_KEY",
+            ],
+            input_bytes=copied_enc_path.read_bytes(),
+        )
+    finally:
+        shutil.rmtree(copy_dir, ignore_errors=True)
 
     run(
         base_compose
@@ -442,14 +483,17 @@ def main() -> int:
             ]
         )
 
-    if not args.keep_dump and enc_path.exists():
+    if not args.keep_dump and not args.restore_from and enc_path.exists():
         # Remove temporary encrypted drill artifact unless --keep-dump requested
         enc_path.unlink()
 
     report = {
         "timestamp_utc": ts,
         "source_db": source_db,
-        "encrypted_backup_file": str(enc_path.relative_to(ROOT)).replace("\\", "/"),
+        "encrypted_backup_file": str(enc_path),
+        "restored_from_external_copy": str(copied_enc_path),
+        "backup_sha256": orig_sha256,
+        "passphrase_source": "BACKUP_ENCRYPTION_KEY environment / .env (value omitted)",
         "encryption_cipher": "AES-256-CBC (PBKDF2 100k iterations)",
         "plaintext_dump_bytes": plaintext_size_bytes,
         "encrypted_dump_bytes": encrypted_size_bytes,

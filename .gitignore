@@ -39,11 +39,9 @@ playwright-report/
 test-results/
 
 # Databases & local data
+backups/
 *.sqlite3
 *.db
-backups/*.sql
-backups/*.dump
-backups/*.enc
 .tmp_*.json
 
 # Non-code documents, presentations, spreadsheets, archives
