@@ -40,11 +40,15 @@ The backend is a **modular monolith** (`backend/apps/`) with one Django app per 
 
 ## Quick Start (One-Command Stack)
 
-1. Copy `.env.example` to `.env` and replace every `CHANGE_ME_*` value (never commit `.env`):
+**Prerequisites:** Docker Engine / Docker Desktop with Compose v2, Git (line endings are enforced automatically via `.gitattributes`). Local tooling scripts and frontend suites additionally use Python 3.12+ and Node.js 20/22+.
+
+1. Copy `.env.example` to `.env` and replace **every** `CHANGE_ME_*` value (never commit `.env`, and save without a UTF-8 BOM if editing on Windows):
    ```powershell
    Copy-Item .env.example .env
    ```
-   Set `DJANGO_SETTINGS_MODULE=config.settings.dev` for local Docker testing with `seed_dev_users` (use `config.settings.prod` behind HTTPS termination in production).
+   - Generate two distinct 64+ character random strings for `DJANGO_SECRET_KEY` and `JWT_SIGNING_KEY` (for example with `python -c "import secrets; print(secrets.token_urlsafe(48))"`).
+   - Set strong `>= 12`-character non-common passwords for PostgreSQL (`POSTGRES_ADMIN_PASSWORD`, `POSTGRES_APP_PASSWORD`), initial admin (`ERP_INITIAL_ADMIN_PASSWORD`), and all 7 `ERP_DEV_*_PASSWORD` variables.
+   - Keep `DJANGO_SETTINGS_MODULE=config.settings.dev` for local Docker testing with `seed_dev_users` (use `config.settings.prod` behind HTTPS termination in production).
 
 2. **Recommended clean demo reset (one command — zero benchmark rows):**
    ```powershell
